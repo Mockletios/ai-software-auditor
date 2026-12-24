@@ -1,0 +1,25 @@
+name = "live-shop"
+
+[app]
+dockerfile = "app.Dockerfile"
+copy_files = []
+command = ["python", "-u", "shop.py"]
+port = 8000
+ready = "/health"
+openapi = ["python", "-c", "import json, shop; print(json.dumps(shop.openapi()))"]
+
+[database]
+image = "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
+
+[access]
+whoami = "/me"
+admin = ["^/admin"]
+public = ["GET /health", "GET /search"]
+
+[load]
+users = 5
+seconds = 10
+p95_ms = 500
+
+[fuzz]
+seconds = 5

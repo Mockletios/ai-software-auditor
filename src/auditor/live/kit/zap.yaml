@@ -1,0 +1,29 @@
+# Kế hoạch của ZAP. {base} và {token} do auditor điền. Chỉ quét ứng dụng trong bản sao.
+env:
+  contexts:
+    - name: copy
+      urls: ["{base}"]
+      includePaths: ["{base}.*"]
+      excludePaths: {exclude}
+  parameters: {failOnError: true, progressToStdout: false}
+jobs:
+  - type: replacer
+    parameters: {deleteAllRules: true}
+    rules:
+      - description: login
+        matchType: req_header
+        matchString: Authorization
+        replacementString: "Bearer {token}"
+        matchRegex: false
+  - type: passiveScan-config
+    parameters: {maxAlertsPerRule: 20, scanOnlyInScope: true}
+  - type: openapi
+    parameters: {apiFile: /work/openapi.json, targetUrl: "{base}", context: copy}
+  - type: spider
+    parameters: {context: copy, url: "{base}/", maxDuration: 1}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 1}
+  - type: activeScan
+    parameters: {context: copy, maxScanDurationInMins: {minutes}, maxRuleDurationInMins: 1, threadPerHost: 4}
+  - type: report
+    parameters: {template: traditional-json, reportDir: /tmp, reportFile: zap.json}
