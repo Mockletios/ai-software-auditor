@@ -1,4 +1,4 @@
-"""Hai khách hàng giả của cửa hàng mẫu."""
+"""Two fake customers of the sample shop."""
 
 
 def tokens():

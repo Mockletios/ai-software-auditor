@@ -1,4 +1,4 @@
-"""Chạy từng nhóm kiểm thử trên bản sao và đổi kết quả thành cảnh báo chung."""
+"""Runs each group of tests on the copy and turns the results into common findings."""
 
 from __future__ import annotations
 
@@ -11,20 +11,22 @@ from dataclasses import dataclass, field
 from html import unescape
 from pathlib import Path
 
+from auditor.i18n import mark, t
 from auditor.live.environment import KIT, ZAP_IMAGE, Environment
 from auditor.live.profile import Load, Profile
 from auditor.models import Finding, Group, RunState, Severity, Status, ToolRun
 from auditor.sandbox import SandboxError
 
-ACCESS, RULES, BROWSER, FUZZ = "Phân quyền API", "Quy tắc nghiệp vụ", "Playwright", "Schemathesis"
-LOAD, AFTER_LOAD, ZAP = "k6", "Dữ liệu sau khi thử tải", "ZAP"
+ACCESS, RULES = mark("API access control"), mark("Business rules")
+BROWSER, FUZZ = "Playwright", "Schemathesis"
+LOAD, AFTER_LOAD, ZAP = "k6", mark("Data after the load test"), "ZAP"
 FRAME = re.compile(r'File "/src/([^"]+)", line (\d+)')
-ROLES = {"anonymous": "khách chưa đăng nhập", "user": "người dùng thường"}
+ROLES = {"anonymous": mark("a visitor without login"), "user": mark("an ordinary user")}
 RAISED = re.compile(r"^((?:\w+\.)*[A-Z]\w+)(?::|$)")
 
 
 class CheckError(Exception):
-    """Nhóm kiểm thử không chạy trọn vẹn, nên không được ghi là đã kiểm tra."""
+    """The group did not run to the end, so it must not be reported as checked."""
 
 
 @dataclass
@@ -37,17 +39,24 @@ def run(
     source: Path, profile: Profile, *, runtime: str, progress: Callable[[str], None]
 ) -> LiveResult:
     result = LiveResult()
-    progress("Dựng bản sao của ứng dụng")
+    progress(t("Building the copy of the app"))
     try:
         with Environment(source, profile, runtime=runtime) as env:
             for tool, check in CHECKS.items():
                 step, found = _step(tool, check, env)
                 result.runs.append(step)
                 result.findings += found
-                progress(f"{tool}: {step.state.value}, {step.count} cảnh báo")
+                progress(
+                    t(
+                        "{tool}: {state}, {count} findings",
+                        tool=t(tool),
+                        state=step.state.value,
+                        count=step.count,
+                    )
+                )
     except SandboxError as error:
         done = {step.tool for step in result.runs}
-        note = f"Bản sao của ứng dụng không chạy được: {error}"
+        note = t("The copy of the app does not run: {error}", error=error)
         result.runs += [
             ToolRun(tool=tool, state=RunState.FAILED, note=note)
             for tool in CHECKS
@@ -63,11 +72,11 @@ def _step(tool: str, check, env: Environment) -> tuple[ToolRun, list[Finding]]:
     try:
         note = check(env, found)
         if not env.app_state().get("Running"):
-            raise CheckError("Ứng dụng đã tắt trong lúc kiểm tra.")
+            raise CheckError(t("The app stopped during the check."))
     except (CheckError, SandboxError) as error:
         state, note = RunState.FAILED, str(error)
     except (AttributeError, KeyError, TypeError, ValueError) as error:
-        state, note = RunState.FAILED, f"Định dạng kết quả không như mong đợi: {error!r}"
+        state, note = RunState.FAILED, t("Unexpected output format: {error!r}", error=error)
     seconds = round(time.monotonic() - started, 1)
     return ToolRun(tool=tool, state=state, note=note, seconds=seconds, count=len(found)), found
 
@@ -75,73 +84,99 @@ def _step(tool: str, check, env: Environment) -> tuple[ToolRun, list[Finding]]:
 def _json(env: Environment, args: list[str], timeout: int):
     done = env.run(args, timeout=timeout)
     if done.returncode != 0:
-        raise CheckError(f"Kết thúc với mã {done.returncode}. {done.stderr.strip()[-500:]}")
+        detail = done.stderr.strip()[-500:]
+        raise CheckError(
+            t("Exited with code {code}. {detail}", code=done.returncode, detail=detail)
+        )
     return json.loads(done.stdout)
 
 
-# --- Phân quyền
+# --- Access control
 
 
 def check_access(env: Environment, found: list[Finding]) -> str:
     access = env.profile.access
     if not access.whoami:
         raise CheckError(
-            "Hồ sơ thiếu whoami nên không biết phiên đăng nhập thử có hoạt động không."
+            t("The profile has no whoami route, so whether the test login works is unknown.")
         )
     report = _json(env, ["python3", "/kit/run_access.py", access.model_dump_json()], 180)
     found += access_findings(report)
     if not report["session_alive"]:
         raise CheckError(
-            "Route whoami không phân biệt được người đã đăng nhập, nên kết quả không đủ tin cậy."
+            t(
+                "The whoami route does not tell a signed-in user from a visitor, so the results "
+                "cannot be trusted."
+            )
         )
     if not report["checked"]:
-        raise CheckError("Không có route nào để kiểm tra.")
+        raise CheckError(t("There is no route to check."))
     opened = len(report["public"])
-    return f"{report['checked']} lượt gọi, {opened} route mở có chủ ý theo hồ sơ"
+    return t(
+        "{count} calls, {public} routes are public on purpose",
+        count=report["checked"],
+        public=opened,
+    )
 
 
 def access_findings(report: dict) -> list[Finding]:
     findings = []
     for problem in report["problems"]:
-        status, role, route = problem["status"], ROLES[problem["role"]], problem["route"]
+        status, role, route = problem["status"], t(ROLES[problem["role"]]), problem["route"]
         opened = 200 <= status < 300
-        message = f"{role.capitalize()} gọi {route} và nhận {status}, đúng ra phải là 401 hoặc 403."
+        message = t(
+            "{route} called by {role} returned {status}, it should be 401 or 403.",
+            route=route,
+            role=role,
+            status=status,
+        )
         if not opened:
-            message += " Yêu cầu đã đi qua bước kiểm tra quyền trước khi bị dừng vì lý do khác."
+            message += " " + t(
+                "The request passed the access check before it was stopped for another reason."
+            )
         findings.append(
             Finding(
                 tools=[ACCESS],
                 rule=f"access/{problem['role']}/{route.replace(' ', '-')}",
-                title=f"Route không chặn {role}",
+                title=t("Route does not stop {role}", role=role),
                 message=message,
                 severity=Severity.HIGH if opened else Severity.MEDIUM,
                 status=Status.CONFIRMED if opened else Status.SUSPECTED,
                 group=Group.SECURITY,
                 cwe=["CWE-862"],
                 evidence=f"{route} -> {status}",
-                fix="Kiểm tra quyền trước khi xử lý. Nếu route mở có chủ ý, thêm vào mục public "
-                "của hồ sơ.",
+                fix=t(
+                    "Check access before handling the request. If the route is public on purpose, "
+                    "add it to public in the profile."
+                ),
             )
         )
     return findings
 
 
-# --- Quy tắc và trình duyệt
+# --- Rules and browser
 
 
 def _rules(module: str, tool: str):
     def check(env: Environment, found: list[Finding]) -> str:
         if not env.profile.file(f"{module}.py").is_file():
-            raise CheckError(f"Hồ sơ không có file {module}.py.")
+            raise CheckError(t("The profile has no {file}.", file=f"{module}.py"))
         results = _json(env, ["python3", "/kit/run_rules.py", module], 600)
         found += rule_findings(results, tool)
         if not results:
-            raise CheckError(f"File {module}.py không có quy tắc nào.")
+            raise CheckError(t("{file} has no rules.", file=f"{module}.py"))
         if broken := [item for item in results if item["state"] == "error"]:
             names = "; ".join(f"{item['title']} ({item['detail']})" for item in broken)
-            raise CheckError(f"{len(broken)} trong {len(results)} quy tắc không chạy được: {names}")
+            raise CheckError(
+                t(
+                    "{failed} of {total} rules could not run: {names}",
+                    failed=len(broken),
+                    total=len(results),
+                    names=names,
+                )
+            )
         kept = sum(item["state"] == "passed" for item in results)
-        return f"{kept} trong {len(results)} quy tắc đạt"
+        return t("{passed} of {total} rules passed", passed=kept, total=len(results))
 
     return check
 
@@ -152,7 +187,7 @@ def rule_findings(results: list[dict], tool: str) -> list[Finding]:
             tools=[tool],
             rule=f"rule/{item['id']}",
             title=item["title"],
-            message=f"Quy tắc này bị vi phạm khi thử trên bản sao. {item['detail']}",
+            message=t("The copy of the app broke this rule. {detail}", detail=item["detail"]),
             severity=Severity(item["severity"]),
             status=Status.CONFIRMED,
             group=Group(item["group"]),
@@ -164,32 +199,37 @@ def rule_findings(results: list[dict], tool: str) -> list[Finding]:
     ]
 
 
-# --- Thử tải
+# --- Load test
 
 
 def check_load(env: Environment, found: list[Finding]) -> str:
     if not env.profile.file("load.js").is_file():
-        raise CheckError("Hồ sơ không có file load.js.")
+        raise CheckError(t("The profile has no {file}.", file="load.js"))
     limits = env.profile.load
     options = limits.model_dump() | {"ready": env.profile.app.ready}
     command = ["python3", "/kit/run_load.py", json.dumps(options)]
     report = _json(env, command, limits.seconds + 180)
     metrics = report["metrics"]
     if not metrics["http_reqs"]["count"]:
-        raise CheckError("k6 không gửi được yêu cầu nào.")
+        raise CheckError(t("k6 could not send any request."))
     found += load_findings(report, limits)
     lost, kept = _writes(metrics)
     if not lost + kept:
-        raise CheckError("load.js không đọc lại dữ liệu đã ghi nên chưa biết có mất dữ liệu không.")
+        raise CheckError(
+            t("load.js does not read back what it wrote, so lost data would go unnoticed.")
+        )
     times, back = metrics["http_req_duration"], report["recovery"]
-    recovered = "chưa trở lại bình thường" if back is None else f"hồi phục sau {back} giây"
-    return (
-        f"{limits.users} người dùng cùng lúc trong {limits.seconds} giây, "
-        f"{metrics['http_reqs']['rate']:.0f} yêu cầu mỗi giây. p95 {times['p(95)']:.0f} ms, "
-        f"p99 {times['p(99)']:.0f} ms, lỗi {metrics['http_req_failed']['value']:.2%}, "
-        f"mất {lost} trong {lost + kept} lần ghi, {recovered}. "
-        "Đo trên máy chạy audit, không phải máy chủ thật"
+    recovered = (
+        t("did not recover") if back is None else t("recovered after {seconds} s", seconds=back)
     )
+    return t(
+        "{users} concurrent users for {seconds} s, {rate:.0f} requests per second. "
+        "p95 {p95:.0f} ms, p99 {p99:.0f} ms, errors {errors:.2%}, lost {lost} of {writes} writes, "
+        "{recovered}. Measured on the machine that runs the audit, not on the real server",
+        users=limits.users, seconds=limits.seconds, rate=metrics["http_reqs"]["rate"],
+        p95=times["p(95)"], p99=times["p(99)"], errors=metrics["http_req_failed"]["value"],
+        lost=lost, writes=lost + kept, recovered=recovered,
+    )  # fmt: skip
 
 
 def _writes(metrics: dict) -> tuple[int, int]:
@@ -202,23 +242,30 @@ def load_findings(report: dict, limits: Load) -> list[Finding]:
     metrics = report["metrics"]
     slow, failed = metrics["http_req_duration"]["p(95)"], metrics["http_req_failed"]["value"]
     lost, _ = _writes(metrics)
-    # Tốc độ phụ thuộc máy chạy audit nên chỉ là nghi ngờ. Mất dữ liệu thì không.
+    # Speed depends on the machine that runs the audit, so it is only suspected. Lost data is not.
     problems = [
-        (lost > 0, "lost-writes", "Mất dữ liệu khi nhiều người dùng cùng lúc", Severity.CRITICAL,
-         Status.CONFIRMED, f"{lost} lần ghi được báo thành công nhưng đọc lại không thấy."),
-        (failed > limits.error_rate, "errors", "Tỷ lệ lỗi cao khi có tải", Severity.HIGH,
-         Status.SUSPECTED, f"{failed:.2%} yêu cầu bị lỗi, mức cho phép {limits.error_rate:.2%}."),
-        (slow > limits.p95_ms, "slow", "Phản hồi chậm khi có tải", Severity.MEDIUM,
-         Status.SUSPECTED, f"p95 là {slow:.0f} ms, mức cho phép {limits.p95_ms} ms."),
-        (report["recovery"] is None, "recovery", "Không trở lại bình thường sau khi hết tải",
-         Severity.HIGH, Status.SUSPECTED, "Sau 60 giây ứng dụng vẫn chậm hoặc lỗi."),
+        (lost > 0, "lost-writes", t("Data is lost with concurrent users"), Severity.CRITICAL,
+         Status.CONFIRMED,
+         t("{count} writes were reported as successful but could not be read back.", count=lost)),
+        (failed > limits.error_rate, "errors", t("High error rate under load"), Severity.HIGH,
+         Status.SUSPECTED,
+         t("{rate:.2%} of requests failed, the limit is {limit:.2%}.",
+           rate=failed, limit=limits.error_rate)),
+        (slow > limits.p95_ms, "slow", t("Slow responses under load"), Severity.MEDIUM,
+         Status.SUSPECTED,
+         t("p95 is {time:.0f} ms, the limit is {limit} ms.", time=slow, limit=limits.p95_ms)),
+        (report["recovery"] is None, "recovery", t("Does not recover after the load ends"),
+         Severity.HIGH, Status.SUSPECTED,
+         t("After 60 seconds the app was still slow or failing.")),
     ]  # fmt: skip
     return [
         Finding(
             tools=[LOAD],
             rule=f"load/{name}",
             title=title,
-            message=f"{message} Thử với {limits.users} người dùng cùng lúc trên bản sao.",
+            message=message
+            + " "
+            + t("Tested with {users} concurrent users on the copy.", users=limits.users),
             severity=severity,
             status=status,
             group=Group.PERFORMANCE,
@@ -228,7 +275,7 @@ def load_findings(report: dict, limits: Load) -> list[Finding]:
     ]
 
 
-# --- Quét web
+# --- Web scan
 
 
 def check_zap(env: Environment, found: list[Finding]) -> str:
@@ -238,7 +285,7 @@ def check_zap(env: Environment, found: list[Finding]) -> str:
     )
     token = env.run(["python3", "-c", code])
     if token.returncode != 0:
-        raise CheckError("Không đăng nhập được vào bản sao để quét.")
+        raise CheckError(t("Could not sign in to the copy to scan it."))
     minutes = env.profile.scan.minutes
     values = {
         "{base}": env.app_url,
@@ -250,7 +297,7 @@ def check_zap(env: Environment, found: list[Finding]) -> str:
     for name, value in values.items():
         plan = plan.replace(name, value)
     env.write("zap.yaml", plan)
-    # Mã 2 là quét xong nhưng có lưu ý.
+    # Code 2 means the scan finished with warnings.
     script = (
         "/zap/zap.sh -cmd -silent -dir /tmp/zap -autorun /work/zap.yaml >/tmp/log 2>&1; code=$?; "
         "[ $code = 0 ] || [ $code = 2 ] || { tail -c 1500 /tmp/log >&2; exit 1; }; "
@@ -259,14 +306,18 @@ def check_zap(env: Environment, found: list[Finding]) -> str:
     home = {"HOME": "/tmp"}  # noqa: S108
     done = env.run(["sh", "-c", script], timeout=minutes * 60 + 300, image=ZAP_IMAGE, env=home)
     if done.returncode != 0:
-        raise CheckError(f"ZAP lỗi. {done.stderr.strip()[-500:]}")
+        raise CheckError(t("ZAP failed. {detail}", detail=done.stderr.strip()[-500:]))
     sites = [site for site in json.loads(done.stdout)["site"] if site["@name"] == env.app_url]
     if not sites:
-        raise CheckError("ZAP không quét được trang nào của ứng dụng.")
+        raise CheckError(t("ZAP could not scan any page of the app."))
     alerts = [alert for site in sites for alert in site["alerts"]]
     found += zap_findings(alerts, env.app_url)
     notes = len(alerts) - len(found)
-    return f"Quét chủ động tối đa {minutes} phút, thêm {notes} ghi chú không phải lỗi"
+    return t(
+        "Active scan for at most {minutes} minutes, plus {count} notes that are not problems",
+        minutes=minutes,
+        count=notes,
+    )
 
 
 def zap_findings(alerts: list[dict], base: str) -> list[Finding]:
@@ -276,7 +327,7 @@ def zap_findings(alerts: list[dict], base: str) -> list[Finding]:
         severity = risks.get(alert["riskcode"])
         if not severity:
             continue
-        # Bỏ phần sau dấu ? vì có thể chứa dữ liệu mà ZAP gửi đi.
+        # Drop the part after ?, because it can contain data that ZAP sent.
         places = {
             f"{item['method']} {item['uri'].removeprefix(base).split('?')[0] or '/'}"
             for item in alert["instances"]
@@ -286,7 +337,9 @@ def zap_findings(alerts: list[dict], base: str) -> list[Finding]:
                 tools=[ZAP],
                 rule=f"zap/{alert['alertRef']}",
                 title=alert["name"],
-                message=f"{_plain(alert['desc'])} Thấy ở: {', '.join(sorted(places)[:5])}.",
+                message=_plain(alert["desc"])
+                + " "
+                + t("Seen at: {places}.", places=", ".join(sorted(places)[:5])),
                 severity=severity,
                 group=Group.SECURITY,
                 cwe=[f"CWE-{alert['cweid']}"] if int(alert.get("cweid") or 0) > 0 else [],
@@ -301,7 +354,7 @@ def _plain(html: str) -> str:
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())[:600]
 
 
-# --- Dữ liệu ngẫu nhiên
+# --- Random input
 
 
 def check_fuzz(env: Environment, found: list[Finding]) -> str:
@@ -311,38 +364,46 @@ def check_fuzz(env: Environment, found: list[Finding]) -> str:
     report = _json(env, ["python3", "/kit/run_fuzz.py", options], seconds + 90)
     found += fuzz_findings(report["errors"], env.app_log()[before:])
     if report["tested"] < report["selected"]:
-        raise CheckError(f"Mới thử được {report['tested']} trong {report['selected']} route.")
-    note = f"{report['cases']} yêu cầu ngẫu nhiên vào {report['tested']} route"
+        raise CheckError(
+            t(
+                "Only {tested} of {total} routes were tested.",
+                tested=report["tested"],
+                total=report["selected"],
+            )
+        )
+    note = t(
+        "{count} random requests to {routes} routes", count=report["cases"], routes=report["tested"]
+    )
     if crashed := crashed_routes(report["errors"]):
-        note += f". Trả về lỗi 5xx: {', '.join(crashed)}"
+        note += ". " + t("Returned 5xx: {routes}", routes=", ".join(crashed))
     return note
 
 
 def crashed_routes(errors: dict[str, dict[str, int]]) -> list[str]:
-    # Ứng dụng chủ động trả về 501 (không hỗ trợ) và 503 (chưa bật hoặc đang bận).
+    # An app returns 501 (not supported) and 503 (disabled or busy) on purpose.
     return sorted(route for route, codes in errors.items() if set(codes) - {"501", "503"})
 
 
 def fuzz_findings(errors: dict[str, dict[str, int]], log: str) -> list[Finding]:
-    """Gộp theo dòng code gây lỗi, vì một lỗi thường làm hỏng nhiều route."""
+    """Group by the line of code that fails, because one bug often breaks many routes."""
     crashed = crashed_routes(errors)
     if not crashed:
         return []
     common = {
         "tools": [FUZZ], "severity": Severity.LOW, "status": Status.CONFIRMED,
         "group": Group.QUALITY, "cwe": ["CWE-248"],
-        "title": "Dữ liệu lạ làm ứng dụng trả về lỗi 500",
-        "fix": "Kiểm tra dữ liệu ở đầu vào và trả về 4xx.",
+        "title": t("Unexpected input makes the app return error 500"),
+        "fix": t("Validate the input first and return 4xx."),
     }  # fmt: skip
     places = crash_places(log)
     if not places:
-        message = f"Các route trả về lỗi 5xx: {', '.join(crashed)}."
+        message = t("These routes returned 5xx: {routes}.", routes=", ".join(crashed))
         return [Finding(rule="fuzz/server-error", message=message, **common)]
     return [
         Finding(
             rule=f"fuzz/{error}", path=path, line=line,
-            message=f"{error} không được xử lý, xảy ra {count} lần. "
-            "Các route bị lỗi nằm trong bảng công cụ cuối báo cáo.",
+            message=t("Unhandled {error}, happened {count} times. The affected routes are in the "
+                "tool table at the end of the report.", error=error, count=count),
             **common,
         )
         for (error, path, line), count in places.most_common()
@@ -350,7 +411,7 @@ def fuzz_findings(errors: dict[str, dict[str, int]], log: str) -> list[Finding]:
 
 
 def crash_places(log: str) -> Counter[tuple[str, str, int]]:
-    """Loại lỗi và dòng code cuối cùng của dự án trong mỗi traceback."""
+    """The error type and the last line of project code in each traceback."""
     places: Counter[tuple[str, str, int]] = Counter()
     frame = None
     for line in log.splitlines():

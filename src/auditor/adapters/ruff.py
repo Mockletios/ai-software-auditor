@@ -5,7 +5,7 @@ import json
 from auditor.adapters.base import Adapter, Command, load_json, relative
 from auditor.models import Finding, Group, Project, Severity
 
-# Cách khai báo tham số của FastAPI, không phải lỗi B008.
+# How FastAPI declares parameters, not a B008 problem.
 FASTAPI = [
     f"fastapi.{name}"
     for name in (
@@ -13,7 +13,7 @@ FASTAPI = [
     )
 ]  # fmt: skip
 CWE = {"S608": ["CWE-89"]}
-# Những lỗi làm chương trình hỏng khi chạy tới, không chỉ là phong cách viết.
+# Problems that break the program when it gets there, not just style.
 BROKEN_CODE = ("E9", "F821", "F822", "F823", "PLE", "invalid-syntax")
 
 
@@ -26,7 +26,7 @@ class Ruff(Adapter):
         args = [
             "ruff", "check", "--isolated", "--ignore-noqa", "--no-cache", "--exit-zero",
             "--no-respect-gitignore", "--select", "E9,F,B,C90,PLE,S", "--ignore", "S101",
-            # Phiên bản mới nhất, để không báo sai với cú pháp và annotation kiểu mới.
+            # The newest version, to avoid false alarms on new syntax and annotations.
             "--target-version", "py314",
             "--config", f"lint.flake8-bugbear.extend-immutable-calls={json.dumps(FASTAPI)}",
             "--output-format", "json", "/src",

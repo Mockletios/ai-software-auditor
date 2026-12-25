@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "security-audit"
-version = "0.7.0"
-description = "AI Software Auditor: kiểm tra source code trong sandbox và xuất báo cáo"
+version = "0.8.0"
+description = "AI Software Auditor: scans source code in a sandbox and writes a report"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ packages = ["src/auditor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["docker: cần Docker và hai image (chạy `auditor setup --live` trước)"]
+markers = ["docker: needs Docker and both images (run `auditor setup --live` first)"]
 
 [tool.ruff]
 line-length = 100
@@ -32,7 +32,7 @@ extend-exclude = ["samples/vulnerable-shop"]
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "I", "S", "UP"]
-# Lệnh git và docker luôn được gọi bằng danh sách tham số, không qua shell.
+# git and docker always get a list of arguments, never a shell.
 ignore = ["S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]

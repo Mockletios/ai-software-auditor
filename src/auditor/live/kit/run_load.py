@@ -1,4 +1,4 @@
-"""Chạy k6 trong giới hạn của hồ sơ, rồi đo thời gian ứng dụng trở lại bình thường."""
+"""Runs k6 within the limits of the profile, then measures how long the app takes to recover."""
 
 import json
 import os
@@ -32,7 +32,7 @@ def main():
     with httpx.Client(base_url=base, timeout=10) as http:
         times = [quick(http, options["ready"]) for _ in range(20)]
         if None in times:
-            sys.exit("Ứng dụng không trả lời trước khi thử tải.")
+            sys.exit("The app did not respond before the load test.")
         normal = sorted(times)[10]
         done = subprocess.run(
             ["k6", "run", "--quiet", "--no-usage-report", "--summary-export", str(SUMMARY),
@@ -42,7 +42,7 @@ def main():
         ended = time.monotonic()
         if done.returncode != 0 or not SUMMARY.exists():
             sys.exit((done.stderr or done.stdout)[-1500:])
-        # Trở lại bình thường: 5 lần liên tiếp nhanh gần như trước khi thử.
+        # Recovered: 5 responses in a row almost as fast as before the test.
         streak, recovery = 0, None
         while time.monotonic() - ended < RECOVERY_LIMIT:
             taken = quick(http, options["ready"])

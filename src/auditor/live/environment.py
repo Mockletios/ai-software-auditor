@@ -1,7 +1,7 @@
-"""Dựng bản sao của ứng dụng trong mạng Docker không ra được Internet, rồi xóa sạch.
+"""Builds a copy of the app in a Docker network without Internet, then removes everything.
 
-Bản sao gồm database trống, dịch vụ ngoài giả lập và chính ứng dụng. Không container nào mở cổng ra
-máy chủ, nên công cụ kiểm thử không thể chạm tới hệ thống thật.
+The copy has an empty database, fake external services and the app itself. No container opens a
+port on the host, so the test tools cannot reach a real system.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import time
 import uuid
 from pathlib import Path
 
+from auditor.i18n import t
 from auditor.live.profile import Profile
 from auditor.sandbox import Limits, SandboxError
 from auditor.sandbox import _docker as docker
@@ -32,7 +33,7 @@ APP = "app"
 
 def check_ready() -> None:
     if any(docker("image", "inspect", image).returncode for image in (IMAGE, ZAP_IMAGE)):
-        raise SandboxError("Chưa có image kiểm thử. Hãy chạy `auditor setup --live` trước.")
+        raise SandboxError(t("The test images are missing. Run `auditor setup --live` first."))
 
 
 class Environment:
@@ -71,31 +72,32 @@ class Environment:
     def app_url(self) -> str:
         return f"http://{APP}:{self.profile.app.port}"
 
-    # --- Dựng
+    # --- Build
 
     def _start(self) -> None:
         self._build()
-        _must(docker("network", "create", "--internal", self.network), "Không tạo được mạng riêng")
+        made = docker("network", "create", "--internal", self.network)
+        _must(made, t("Could not create the private network"))
         shown = json.loads(docker("network", "inspect", self.network).stdout)
         hosts = list(ipaddress.ip_network(shown[0]["IPAM"]["Config"][0]["Subnet"]).hosts())
-        # Địa chỉ cố định, để ứng dụng chỉ tin X-Forwarded-For từ máy kiểm thử.
+        # A fixed address, so that the app trusts X-Forwarded-For only from the test machine.
         self.runner_ip = str(hosts[-1])
         self._start_database()
         if self.profile.stubs:
             self._start_stubs()
         for command in self.profile.app.prepare:
             done = self._run_app(command)
-            _must(done, f"Bước chuẩn bị {' '.join(command)} bị lỗi")
+            _must(done, t("The prepare step {command} failed", command=" ".join(command)))
         self._must_run(
             *self._app_options(APP, detach=True), self.app_image, *self.profile.app.command
         )
         self._wait_for_app()
         schema = self._run_app(self.profile.app.openapi)
-        _must(schema, "Không lấy được mô tả OpenAPI")
+        _must(schema, t("Could not get the OpenAPI description"))
         self.write("openapi.json", schema.stdout)
 
     def _build(self) -> None:
-        """Bước duy nhất có mạng. Chỉ đưa file khai báo thư viện vào, không đưa code của dự án."""
+        """The only step with network. Receives only dependency files, not the project's code."""
         app = self.profile.app
         context = self.work / "build"
         context.mkdir()
@@ -103,13 +105,15 @@ class Environment:
         for name in app.copy_files:
             file = (self.source / name).resolve()
             if not file.is_relative_to(self.source) or not file.is_file():
-                raise SandboxError(f"Source không có file {name} mà hồ sơ cần để dựng.")
-            # Giữ nguyên thư mục, vì hai file ở hai nơi có thể trùng tên.
+                raise SandboxError(
+                    t("The source has no file {name}, which the profile needs to build.", name=name)
+                )
+            # Keep the folders, because files in two places can have the same name.
             target = context / file.relative_to(self.source)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(file, target)
         built = docker("build", "--quiet", "--tag", self.app_image, str(context), timeout=900)
-        _must(built, "Không build được image của ứng dụng")
+        _must(built, t("Could not build the image of the app"))
 
     def _start_database(self) -> None:
         name = self._name("db")
@@ -120,9 +124,9 @@ class Environment:
             self.profile.database.image,
         )  # fmt: skip
         self._wait(
-            # Lần khởi động đầu, PostgreSQL chỉ nghe qua socket cho tới khi tạo xong database.
+            # On its first start PostgreSQL only listens on a socket until the database is created.
             lambda: docker("exec", name, "pg_isready", "-h", "127.0.0.1", "-d", "audit"),
-            "Database của bản sao không khởi động được",
+            t("The database of the copy did not start"),
         )
 
     def _start_stubs(self) -> None:
@@ -135,7 +139,7 @@ class Environment:
             '-addext "subjectAltName=$1" -keyout /tmp/key -out /tmp/cert 2>/dev/null '
             "&& cat /tmp/key /tmp/cert", "sh", names,
         )  # fmt: skip
-        _must(made, "Không tạo được chứng chỉ giả lập")
+        _must(made, t("Could not create the fake certificate"))
         self.write("stub.pem", made.stdout)
         self.write("ca.pem", made.stdout[made.stdout.index("-----BEGIN CERTIFICATE-----") :])
         aliases = [part for host in stubs.hosts for part in ("--network-alias", host)]
@@ -152,16 +156,16 @@ class Environment:
 
         def ready():
             if not self.app_state().get("Running"):
-                raise SandboxError("Ứng dụng tự tắt khi khởi động.")
+                raise SandboxError(t("The app exited while starting."))
             return self.run(["python3", "-c", code, url])
 
         try:
-            self._wait(ready, "Ứng dụng không khởi động")
+            self._wait(ready, t("The app did not start"))
         except SandboxError as error:
             log = docker("logs", "--tail", "15", self._name(APP))
             raise SandboxError(f"{error} {log.stdout[-500:]}{log.stderr[-1000:]}") from error
 
-    # --- Chạy lệnh trong mạng của bản sao
+    # --- Run commands in the copy's network
 
     def run(self, args: list[str], *, timeout: int = 60, image: str = IMAGE, env=None):
         name = self._name("runner")
@@ -182,7 +186,7 @@ class Environment:
             return docker(*command, timeout=timeout)
         except SandboxError as error:
             docker("rm", "--force", name)
-            raise SandboxError(f"Quá {timeout} giây, đã dừng.") from error
+            raise SandboxError(t("Stopped after {seconds} seconds.", seconds=timeout)) from error
 
     def app_log(self) -> str:
         log = docker("logs", self._name(APP))
@@ -215,7 +219,7 @@ class Environment:
             *(part for key, value in env.items() for part in ("--env", f"{key}={value}")),
         ]  # fmt: skip
 
-    # --- Tùy chọn chung
+    # --- Shared options
 
     def _name(self, role: str) -> str:
         return f"auditor-{self.id}-{role}"
@@ -247,14 +251,16 @@ class Environment:
         (self.work / name).write_text(text, encoding="utf-8", newline="\n")
 
     def _must_run(self, *args: str) -> None:
-        _must(docker("run", *args), "Không khởi động được container")
+        _must(docker("run", *args), t("Could not start a container"))
 
     @staticmethod
     def _wait(check, message: str) -> None:
         deadline = time.monotonic() + START_TIMEOUT
         while check().returncode != 0:
             if time.monotonic() > deadline:
-                raise SandboxError(f"{message} sau {START_TIMEOUT} giây.")
+                raise SandboxError(
+                    t("{message} within {seconds} seconds.", message=message, seconds=START_TIMEOUT)
+                )
             time.sleep(1)
 
 

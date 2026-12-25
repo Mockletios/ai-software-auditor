@@ -1,4 +1,4 @@
-"""Xuất SARIF 2.1.0 để dùng chung với GitHub, VS Code và các công cụ khác."""
+"""Exports SARIF 2.1.0 for GitHub, VS Code and other tools."""
 
 from __future__ import annotations
 

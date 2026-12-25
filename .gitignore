@@ -7,7 +7,7 @@ dist/
 audit-results/
 .env
 server-report*.txt
-# Hồ sơ và danh sách đã xem xét mô tả dự án riêng của bạn, không đưa vào repo công khai này.
+# Profiles and reviewed lists describe your own private projects, keep them out of this public repo.
 /profiles/*/
 /reviewed/*
 !/reviewed/README.md

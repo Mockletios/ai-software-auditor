@@ -1,7 +1,7 @@
 # reviewed
 
-Nơi để danh sách cảnh báo đã xem xét của từng dự án, dạng `ten-du-an.json`. Git bỏ qua mọi file ở đây trừ
-README này, vì danh sách cho biết dự án của bạn đang có những cảnh báo nào. Muốn lưu lâu dài hoặc dùng
-chung trong nhóm thì đặt nó ở một repo riêng tư và đưa đường dẫn đó vào `--reviewed`.
+A place for the list of reviewed findings of each project, named like `my-app.json`. Git ignores every file
+here except this README, because a list shows which findings your project has. To keep a list for longer or share
+it in a team, put it in a private repo and give that path to `--reviewed`.
 
-Cách dùng: [hướng dẫn, phần cảnh báo đã xem xét](../docs/huong-dan.md#6-cảnh-báo-đã-xem-xét).
+How to use it: [the guide, section on reviewed findings](../docs/guide.md#6-reviewed-findings).

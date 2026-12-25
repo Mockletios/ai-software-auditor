@@ -1,4 +1,4 @@
-// Giới hạn tải do auditor đặt. File load.js của hồ sơ không tự chọn được mức tải.
+// The auditor sets the load limits. The profile's load.js cannot choose its own load.
 import { Counter } from "k6/metrics";
 
 export const BASE = __ENV.AUDIT_BASE_URL;
@@ -25,7 +25,7 @@ export const options = {
   summaryTrendStats: ["med", "p(95)", "p(99)", "max"],
 };
 
-/** Gọi sau khi đọc lại dữ liệu vừa ghi thành công. */
+/** Call this after reading back data that was just written successfully. */
 export function saved(same) {
   (same ? kept : lost).add(1);
 }

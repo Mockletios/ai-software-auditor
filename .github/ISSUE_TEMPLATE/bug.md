@@ -1,14 +1,14 @@
 ---
-name: Báo lỗi
-about: Auditor chạy sai, báo sai hoặc bỏ sót
+name: Bug report
+about: The auditor fails, reports something wrong or misses something
 ---
 
-Lỗ hổng bảo mật của auditor: đừng mở issue, xem SECURITY.md.
+Security problem in the auditor itself? Do not open an issue, see SECURITY.md.
 
-**Chuyện gì xảy ra, và bạn mong đợi gì?**
+**What happened, and what did you expect?**
 
-**Lệnh đã chạy và thông báo** (bỏ tên dự án, khóa và dữ liệu riêng)
+**Command and output** (remove project names, keys and private data)
 
-**Đoạn code nhỏ nhất để tái hiện**, nếu là báo sai hoặc bỏ sót
+**The smallest code that shows it**, for a false alarm or a missed finding
 
-**Môi trường:** hệ điều hành, `python --version`, `docker --version`, `auditor --version`
+**Environment:** operating system, `python --version`, `docker --version`, `auditor --version`

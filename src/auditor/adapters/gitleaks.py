@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from auditor.adapters.base import Adapter, Command, load_json, relative
+from auditor.i18n import t
 from auditor.models import Finding, Group, Project, Severity
 
 
@@ -23,23 +24,27 @@ class Gitleaks(Adapter):
             commit = item.get("Commit", "")
             message = item.get("Description", "")
             if commit:
-                message += f" Nằm trong lịch sử Git, commit {commit[:12]}."
-            place = "lịch sử Git" if commit else "code"
+                message += " " + t("Found in the Git history, commit {commit}.", commit=commit[:12])
+            title = (
+                t("Secret leaked in the Git history") if commit else t("Secret leaked in the code")
+            )
             findings.append(
                 Finding(
                     tools=[self.name],
                     rule=f"secret/{item['RuleID']}",
-                    title=f"Secrets bị lộ trong {place}",
+                    title=title,
                     message=message,
                     severity=Severity.HIGH,
                     group=Group.SECURITY,
                     path=relative(item["File"]),
-                    # Số dòng của commit cũ không khớp với file hiện tại.
+                    # Line numbers of an old commit do not match the current file.
                     line=0 if commit else item["StartLine"],
                     end_line=0 if commit else item["EndLine"],
                     cwe=["CWE-798"],
-                    fix="Thu hồi khóa này ở nhà cung cấp và tạo khóa mới. Chỉ xóa khỏi code là "
-                    "chưa đủ vì khóa vẫn nằm trong lịch sử Git.",
+                    fix=t(
+                        "Revoke this key at the provider and create a new one. Removing it from "
+                        "the code is not enough, because it stays in the Git history."
+                    ),
                 )
             )
         return findings

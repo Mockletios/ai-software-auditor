@@ -1,35 +1,40 @@
 # auditor
 
-Gói Python nhận source, quét trong sandbox và xuất báo cáo. Luồng chạy nằm trong `pipeline.py`:
+The Python package that takes source code, scans it in a sandbox and writes a report. `pipeline.py` has the
+flow:
 
-nhận source → nhận diện → quét → gộp → hạ mức theo ngữ cảnh → chạy thử ứng dụng (nếu có hồ sơ) → đối chiếu danh sách đã xem xét → AI (nếu bật) → chấm điểm → báo cáo
+take the source → detect → scan → merge → lower severity by context → test the running app (with a profile) → compare with the reviewed list → AI (if on) → score → report
 
-| File | Việc |
+| File | Purpose |
 | --- | --- |
-| `cli.py` | Lệnh `setup`, `update`, `scan`, `review`, `confirm` và mã thoát |
-| `pipeline.py` | Nối các bước, lập bảng "đã kiểm tra gì" |
-| `workspace.py` | Chép thư mục, ZIP hoặc repo GitHub vào thư mục tạm, có giới hạn, bỏ những thứ dự án dùng để tắt cảnh báo |
-| `detect.py` | Nhận diện ngôn ngữ, framework, thư viện thiếu phiên bản cố định |
-| `git_state.py` | Nhánh, commit và số commit còn thiếu so với nhánh chính, đọc trong sandbox |
-| `sandbox.py` | Chạy container không mạng, không quyền |
-| `live/` | Chạy thử ứng dụng trong bản sao riêng, xem [README riêng](live/README.md) |
-| `systemd.py` | Dịch vụ chạy bằng root hoặc thiếu lớp bảo vệ |
-| `server_report.py` | Đọc file kết quả kiểm tra máy chủ, từ chối file thiếu hoặc cũ |
-| `adapters/` | Mỗi công cụ quét một lớp, xem [README riêng](adapters/README.md) |
-| `merge.py` | Gộp lỗi trùng, tạo mã nhận dạng ổn định |
-| `triage.py` | Hạ mức cảnh báo trong code test và câu SQL chỉ ghép hằng số |
-| `constant_sql.py` | Đọc cây cú pháp Python để biết câu SQL có ghép dữ liệu lạ không |
-| `reviews.py` | Danh sách cảnh báo đã xem xét, do người chạy đưa vào |
-| `redact.py` | Che secrets |
-| `ai.py` | Claude xác minh cảnh báo, chỉ chạy với `--ai` |
-| `scoring.py` | Điểm quy ước và cổng release |
-| `report.py`, `templates/` | Báo cáo HTML |
-| `sarif.py` | Xuất SARIF |
-| `models.py` | Định dạng chung |
+| `cli.py` | The commands `setup`, `update`, `scan`, `review`, `confirm`, and exit codes |
+| `pipeline.py` | Connects the steps, lists what was checked |
+| `workspace.py` | Copies a folder, ZIP or GitHub repo to a temporary folder, with limits, and drops what the project uses to silence findings |
+| `detect.py` | Finds languages, frameworks, and dependencies without a pinned version |
+| `git_state.py` | Branch, commit and how many commits of the main branch are missing, read in the sandbox |
+| `sandbox.py` | Runs containers without network or privileges |
+| `live/` | Runs the app in an isolated copy, see [its README](live/README.md) |
+| `systemd.py` | Services that run as root or lack protections |
+| `server_report.py` | Reads the output of the server script, refuses incomplete or old files |
+| `adapters/` | One class for each scanner, see [its README](adapters/README.md) |
+| `merge.py` | Merges duplicate findings, creates stable ids |
+| `triage.py` | Lowers findings in test code and SQL that only uses constants |
+| `constant_sql.py` | Reads the Python syntax tree to see whether SQL contains outside data |
+| `reviews.py` | The list of reviewed findings, given by the person who runs the audit |
+| `redact.py` | Masks secrets |
+| `ai.py` | Claude reviews findings, only with `--ai` |
+| `scoring.py` | Conventional scores and the release gate |
+| `report.py`, `templates/` | The HTML report |
+| `sarif.py` | Writes SARIF |
+| `i18n.py`, `locales/` | The language of reports and messages. The source text is English |
+| `models.py` | Shared data types |
 
-`constant_sql.py` chỉ trả lời "đúng" khi theo được mọi chỗ gán của biến. Gặp thứ không chắc thì cảnh
-báo giữ nguyên mức cũ. Nó chỉ hiểu Python.
+`constant_sql.py` only answers "yes" when it can follow every assignment of a variable. When it is not
+certain, the finding keeps its severity. It only understands Python.
 
-## Changelog / Cập nhật
+Rules and ids of findings are the same in every language, so a reviewed list works with any `--lang`.
 
-- 2026-12-24 · Bản 0.7.0: bản mã nguồn mở đầu tiên. Comment tắt cảnh báo của Trivy trong source bị bỏ qua, câu SQL dùng danh sách bị hàm khác sửa không còn bị hạ mức, thư viện Ruby, Rust, PHP, Gradle thiếu file lock ghi là chưa kiểm tra, che cả địa chỉ IPv6 (`workspace.py`, `constant_sql.py`, `detect.py`, `server_report.py`)
+## Changelog
+
+- 2026-12-25 · PR #1 · Reports and messages are in English, `--lang vi` or `AUDITOR_LANG=vi` gives Vietnamese. Reviewed lists of version 0.7.0 still match, except findings of the server check, whose ids now come from the English text (`i18n.py`, `locales/vi.json`, `server_report.py`)
+- 2026-12-24 · Version 0.7.0: first open source version. Trivy comments that silence findings are ignored, SQL that uses a list changed by another function is no longer lowered, Ruby, Rust, PHP and Gradle dependencies without a lock file count as not checked, IPv6 addresses are masked (`workspace.py`, `constant_sql.py`, `detect.py`, `server_report.py`)

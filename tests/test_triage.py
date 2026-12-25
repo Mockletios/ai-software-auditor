@@ -1,4 +1,4 @@
-"""Hạ mức cảnh báo: phải bỏ được báo sai mà không che lỗi thật."""
+"""Lowering findings: removes false alarms without hiding real bugs."""
 
 import pytest
 
@@ -104,7 +104,7 @@ def test_triage_lowers_but_keeps_findings(tmp_path):
     ]
     triage(items, tmp_path)
     assert [item.severity.value for item in items] == ["high", "low", "low", "medium", "high"]
-    assert "Đã hạ từ High" in items[1].message and "Đã hạ" not in items[0].message
+    assert "Lowered from High" in items[1].message and "Lowered" not in items[0].message
 
 
 def test_sql_built_outside_a_call(tmp_path):

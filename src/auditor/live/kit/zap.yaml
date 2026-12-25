@@ -1,4 +1,4 @@
-# Kế hoạch của ZAP. {base} và {token} do auditor điền. Chỉ quét ứng dụng trong bản sao.
+# ZAP's plan. The auditor fills in {base} and {token}. Only scans the app in the copy.
 env:
   contexts:
     - name: copy

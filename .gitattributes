@@ -1,3 +1,3 @@
-# Các file này chạy trong container Linux, xuống dòng kiểu Windows sẽ làm chúng hỏng.
+# These files run in a Linux container, where Windows line endings break them.
 *.sh text eol=lf
 src/auditor/live/kit/* text eol=lf

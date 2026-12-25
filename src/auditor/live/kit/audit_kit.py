@@ -1,7 +1,8 @@
-"""Bộ hàm cho file rules.py trong hồ sơ dự án. Chạy trong container kiểm thử.
+"""Helpers for rules.py in a project's profile. Runs in the test container.
 
-Một quy tắc là một hàm có `@rule`. Dùng `expect` để nêu điều phải đúng. `expect` sai nghĩa là ứng
-dụng vi phạm quy tắc. Lỗi khác nghĩa là chưa kiểm tra được, không được tính là đạt.
+A rule is a function with `@rule`. Use `expect` to state what must be true. A false `expect` means
+the app breaks the rule. Any other error means the rule could not be checked, and never counts as
+passed.
 """
 
 from __future__ import annotations
@@ -34,15 +35,15 @@ def expect(condition, message):
 
 
 def need(response, *codes):
-    """Bước chuẩn bị phải thành công, nếu không thì quy tắc chưa được kiểm tra."""
+    """A preparation step must succeed, otherwise the rule has not been checked."""
     if response.status_code not in (codes or (200, 201, 202)):
         where = f"{response.request.method} {response.request.url.path}"
-        raise RuntimeError(f"{where} trả về {response.status_code}: {response.text[:200]}")
+        raise RuntimeError(f"{where} returned {response.status_code}: {response.text[:200]}")
     return response
 
 
 def client(ip="", token="", **options):
-    """Một trình duyệt hoặc thiết bị riêng, có cookie riêng."""
+    """A separate browser or device, with its own cookies."""
     headers = {}
     if ip:
         headers["X-Forwarded-For"] = ip
@@ -52,7 +53,7 @@ def client(ip="", token="", **options):
 
 
 def stub(host):
-    """Kết nối tới dịch vụ ngoài giả lập."""
+    """Connect to a fake external service."""
     context = ssl.create_default_context(cafile="/work/ca.pem")
     return httpx.Client(base_url=f"https://{host}", verify=context, timeout=10)
 
@@ -65,7 +66,7 @@ def run_all(rules=RULES):
             function()
         except Violation as error:
             state, detail = "failed", str(error)
-        except Exception as error:  # noqa: BLE001 - một quy tắc lỗi không được dừng các quy tắc khác
+        except Exception as error:  # noqa: BLE001 - one failing rule must not stop the others
             place = traceback.extract_tb(error.__traceback__)[-1]
             state, detail = (
                 "error",

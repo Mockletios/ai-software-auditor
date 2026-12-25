@@ -1,34 +1,36 @@
 # live
 
-Chạy thử ứng dụng trong một bản sao riêng, chỉ dùng khi có `scan --profile`. Bản sao gồm database
-trống, dịch vụ ngoài giả lập và chính ứng dụng, trong một mạng Docker không ra được Internet. Không
-container nào mở cổng ra máy chủ, và mọi thứ bị xóa khi chạy xong.
+Tests the running app in an isolated copy, only with `scan --profile`. The copy has an empty database, fake
+external services and the app itself, in a Docker network without Internet. No container opens a port on the
+host, and everything is deleted at the end.
 
-| File | Việc |
+| File | Purpose |
 | --- | --- |
-| `profile.py` | Đọc và kiểm tra `profile.toml` của hồ sơ |
-| `environment.py` | Dựng, chạy lệnh trong mạng riêng, rồi xóa bản sao |
-| `checks.py` | Chạy từng nhóm kiểm thử, đổi kết quả thành cảnh báo |
-| `kit/` | Code chạy bên trong container kiểm thử |
+| `profile.py` | Reads and validates `profile.toml` |
+| `environment.py` | Builds the copy, runs commands in the private network, then deletes it |
+| `checks.py` | Runs each group of tests and turns the results into findings |
+| `kit/` | Code that runs inside the test container. Its messages are in English only |
 
-Thứ tự kiểm thử:
+Order of the tests:
 
-1. **Phân quyền API**: gọi mọi route trong OpenAPI bằng khách chưa đăng nhập, và mọi route admin bằng
-   người dùng thường. Route phải trả về 401 hoặc 403, trừ route ghi trong mục `public` của hồ sơ.
-2. **Quy tắc nghiệp vụ**: các hàm `@rule` trong `rules.py` của hồ sơ.
-3. **Playwright**: các hàm `@rule` trong `browser.py`, dùng trình duyệt thật qua HTTPS.
-4. **k6**: chạy `load.js` với số người dùng và thời gian ghi trong hồ sơ. Đo p95, p99, tỷ lệ lỗi, thời
-   gian hồi phục, và đọc lại dữ liệu vừa ghi. Trần là 200 người dùng và 10 phút.
-5. **Dữ liệu sau khi thử tải**: các hàm `@rule` trong `load_check.py`, gửi nhiều yêu cầu cùng lúc.
-6. **ZAP**: tìm lỗ hổng web bằng quét thụ động và chủ động, với quyền của người dùng thường.
-7. **Schemathesis**: gửi dữ liệu ngẫu nhiên vào mọi route. Chạy cuối vì làm bẩn database.
+1. **API access control**: calls every OpenAPI route as a visitor without login, and every admin route as an
+   ordinary user. A route must answer 401 or 403, unless the profile lists it in `public`.
+2. **Business rules**: the `@rule` functions in the profile's `rules.py`.
+3. **Playwright**: the `@rule` functions in `browser.py`, with a real browser over HTTPS.
+4. **k6**: runs `load.js` with the number of users and the time in the profile. Measures p95, p99, the error
+   rate and the time to recover, and reads back what was written. The maximum is 200 users and 10 minutes.
+5. **Data after the load test**: the `@rule` functions in `load_check.py`, with many simultaneous requests.
+6. **ZAP**: looks for web vulnerabilities with passive and active scans, as an ordinary user.
+7. **Schemathesis**: sends random data to every route. Runs last because it leaves junk in the database.
 
-Quy tắc sai (`expect`) là vi phạm. Lỗi khác trong lúc chạy quy tắc nghĩa là chưa kiểm tra được, và cả
-nhóm được ghi là "Lỗi". Thông báo lỗi của ứng dụng không được chép vào báo cáo vì có thể chứa dữ liệu.
+A false `expect` means that the app broke the rule. Any other error while a rule runs means that the rule could
+not be checked, and the whole group is marked "Failed". Error messages of the app are not copied to the report,
+because they can contain data.
 
-Build image của ứng dụng là bước duy nhất có mạng. Bước này chỉ nhận các file ghi trong `copy_files`,
-thường là file khai báo thư viện, không nhận code của dự án.
+Building the image of the app is the only step with network. It only receives the files listed in
+`copy_files`, usually dependency files, not the project's code.
 
-## Changelog / Cập nhật
+## Changelog
 
-- 2026-12-24 · Bản 0.7.0: bản mã nguồn mở đầu tiên. Kiểm tra phân quyền báo lỗi khi `whoami` không phân biệt được người đã đăng nhập, `copy_files` giữ nguyên thư mục (`checks.py`, `environment.py`, `kit/run_access.py`)
+- 2026-12-25 · PR #1 · Findings and messages are in English and can be translated (`checks.py`, `environment.py`, `profile.py`)
+- 2026-12-24 · Version 0.7.0: first open source version. The access control test fails when `whoami` does not recognise a signed-in user, `copy_files` keeps the folders (`checks.py`, `environment.py`, `kit/run_access.py`)

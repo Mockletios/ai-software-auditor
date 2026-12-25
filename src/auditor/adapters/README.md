@@ -1,20 +1,21 @@
 # adapters
 
-Mỗi công cụ quét là một lớp `Adapter`: `commands()` cho biết lệnh cần chạy trong sandbox, `parse()`
-đổi kết quả sang `Finding`. Kết quả không đọc được phải báo lỗi, không được coi là sạch.
+Each scanner is an `Adapter` class: `commands()` gives the commands to run in the sandbox, and `parse()` turns
+the output into `Finding` objects. Output that cannot be read must raise an error, never count as clean.
 
-| File | Công cụ | Ghi chú |
+| File | Tool | Notes |
 | --- | --- | --- |
-| `semgrep.py` | Semgrep | Chỉ giữ rule bảo mật và rule về tính đúng. Rule kém chắc chắn bị hạ một mức |
-| `gitleaks.py` | Gitleaks | Quét file hiện tại và lịch sử Git |
-| `trivy.py` | Trivy | Thư viện có CVE và Dockerfile. Bỏ qua thư viện không ghi phiên bản cố định |
+| `semgrep.py` | Semgrep | Only security and correctness rules. Less certain rules are lowered one level |
+| `gitleaks.py` | Gitleaks | Scans current files and the Git history |
+| `trivy.py` | Trivy | Dependencies with CVEs, and Dockerfiles. Skips dependencies without a pinned version |
 | `ruff.py` | Ruff | Python |
 | `eslint.py` | ESLint | JavaScript, TypeScript |
-| `gixy.py` | Gixy | Cấu hình nginx |
+| `gixy.py` | Gixy | nginx configuration |
 
-Thêm công cụ: viết lớp mới, thêm vào `ALL` trong `__init__.py`, cài vào image ở `docker/`, thêm vào
-`build_coverage` trong `pipeline.py`, rồi thêm một lỗi cài sẵn vào `samples/`.
+To add a tool: write a class, add it to `ALL` in `__init__.py`, install the tool in the image in `docker/`, add
+it to `build_coverage` in `pipeline.py`, then add a bug that it finds to `samples/`.
 
-## Changelog / Cập nhật
+## Changelog
 
-- 2026-12-24 · Bản 0.7.0: bản mã nguồn mở đầu tiên với Semgrep, Gitleaks, Trivy, Ruff, ESLint, Gixy
+- 2026-12-25 · PR #1 · Findings are in English and can be translated (`gitleaks.py`, `trivy.py`)
+- 2026-12-24 · Version 0.7.0: first open source version, with Semgrep, Gitleaks, Trivy, Ruff, ESLint and Gixy

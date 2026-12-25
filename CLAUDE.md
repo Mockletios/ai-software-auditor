@@ -1,31 +1,34 @@
-# Hướng dẫn cho trợ lý AI làm việc trên repo này
+# Guide for AI assistants working on this repo
 
-## Đọc gì trước
+## Read first
 
-1. `README.md`: auditor làm gì, cách chạy, bản đồ module.
-2. README của module sắp sửa. Code khác README thì tin code, rồi sửa README.
+1. `README.md`: what the auditor does, how to run it, the map of modules.
+2. The README of the module you will change. If the code and the README differ, trust the code, then fix the
+   README.
 
-## Bắt buộc với mọi thay đổi
+## Required for every change
 
-- Thêm một dòng vào `## Changelog / Cập nhật` của README module bị sửa. Định dạng và bảng module nằm
-  trong README gốc. CI chạy `scripts/check_changelog.py` và chặn PR thiếu changelog.
-- Thay đổi làm sai phần mô tả thì sửa luôn phần mô tả.
-- Module mới phải có README và changelog, và có tên trong `OWNERS` của `scripts/check_changelog.py`.
-- Tài liệu, báo cáo và thông báo viết bằng tiếng Việt.
+- Add a line to `## Changelog` in the README of each changed module. The format is in `CONTRIBUTING.md`, the
+  map of modules is in the main README. CI runs `scripts/check_changelog.py` and blocks a PR without it.
+- If the change makes a description wrong, fix the description too.
+- A new module needs a README with a changelog, and an entry in `OWNERS` in `scripts/check_changelog.py`.
+- Code, docs and messages are in English. Texts that people see go through `t()` and need a Vietnamese
+  translation in `src/auditor/locales/vi.json`. User docs also have a Vietnamese version, see
+  `CONTRIBUTING.md`.
 
-## Nguyên tắc không được phá
+## Principles that must hold
 
-- Source được audit là dữ liệu không tin cậy: không chạy, không theo symlink, không nạp cấu hình của
-  nó. Mọi công cụ quét chạy trong sandbox.
-- Không báo là đã kiểm tra khi công cụ lỗi hoặc không đủ dữ liệu.
-- Không xóa cảnh báo. Chỉ hạ mức, có lý do ghi trong cảnh báo. AI không mở được cổng release.
-- Secrets không được vào báo cáo hoặc prompt.
-- AI tắt mặc định vì gửi code ra ngoài.
-- Hồ sơ chạy thử chỉ chứa khóa và dữ liệu giả. Bản sao không được ra Internet.
-- Không đưa hồ sơ, danh sách đã xem xét hay báo cáo của dự án thật vào repo này.
-- Không audit trên production. Kiểm thử động chỉ chạy trên bản sao.
+- Audited source is untrusted data: do not run it, do not follow symlinks, do not load its configuration.
+  Every scanner runs in the sandbox.
+- Never say that something was checked when a tool failed or there was not enough data.
+- Never delete findings. Only lower them, with the reason in the finding. AI cannot open the release gate.
+- Secrets must not get into reports or prompts.
+- AI is off by default because it sends code outside.
+- Profiles contain only fake keys and data. The copy of the app must not reach the Internet.
+- Never put profiles, reviewed lists or reports of real projects in this repo.
+- Never audit in production. Dynamic tests only run on the copy.
 
-## Kiểm thử
+## Tests
 
-`pytest -m "not docker"` chạy dưới một giây. Đổi công cụ, sandbox hoặc `docker/` thì chạy thêm
-`pytest -m docker`. Giảm báo sai thì phải có test cho cả trường hợp lỗi thật vẫn được giữ.
+`pytest -m "not docker"` takes a few seconds. If you change a tool, the sandbox or `docker/`, also run
+`pytest -m docker`. If you reduce false alarms, also test that a real bug is still reported.

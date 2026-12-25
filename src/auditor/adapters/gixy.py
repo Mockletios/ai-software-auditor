@@ -4,7 +4,7 @@ from auditor.adapters.base import Adapter, Command, load_json, relative
 from auditor.models import Finding, Group, Project, Severity
 
 SEVERITY = {"HIGH": Severity.HIGH, "MEDIUM": Severity.MEDIUM}
-# Gixy xếp việc lộ phiên bản nginx là HIGH, nhưng tự nó không cho phép tấn công.
+# Gixy rates a visible nginx version as HIGH, but on its own it does not allow an attack.
 MINOR_PLUGINS = {"version_disclosure"}
 
 
@@ -12,7 +12,7 @@ class Gixy(Adapter):
     name = "Gixy"
 
     def commands(self, project: Project) -> list[Command]:
-        # Mã 1 nghĩa là có lỗi cấu hình, không phải Gixy hỏng.
+        # Code 1 means the configuration has problems, not that Gixy failed.
         return [
             Command(["gixy", "--format", "json", f"/src/{path}"], ok_codes=(0, 1))
             for path in project.nginx_configs

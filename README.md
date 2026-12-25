@@ -1,26 +1,28 @@
 # AI Software Auditor
 
-Công cụ dòng lệnh kiểm tra chất lượng và bảo mật của một dự án phần mềm, rồi xuất báo cáo HTML bằng tiếng
-Việt. Nó chạy nhiều công cụ mã nguồn mở trong container bị khóa, gộp kết quả trùng nhau, và ghi rõ mục nào
-**chưa** kiểm tra được thay vì im lặng.
+**English** · [Tiếng Việt](README.vi.md)
 
-| Chế độ | Cần gì | Kiểm tra gì |
+A command line tool that checks the quality and security of a software project and writes an HTML report.
+It runs several open source scanners in a locked-down container, merges duplicate findings, and says
+clearly what it could **not** check instead of staying silent.
+
+| Mode | Needs | Checks |
 | --- | --- | --- |
-| Đọc source | Thư mục, ZIP hoặc địa chỉ GitHub | Lỗ hổng, secrets, thư viện có CVE, lỗi lập trình, Dockerfile, nginx, systemd |
-| Chạy thử ứng dụng | Thêm một [hồ sơ](profiles/README.md) do bạn viết | Phân quyền, quy tắc nghiệp vụ, trình duyệt, tải, lỗ hổng web, dữ liệu ngẫu nhiên |
-| Máy chủ | File kết quả của [`server_check.sh`](scripts/server_check.sh) | Bản vá, tài khoản, SSH, tường lửa, cổng mở, dịch vụ chạy bằng root |
-| AI xác minh | Khóa Claude API, tắt theo mặc định | Đọc lại từng cảnh báo để chỉ ra báo sai |
+| Read the source | A folder, a ZIP file or a GitHub address | Vulnerabilities, secrets, dependencies with CVEs, programming errors, Dockerfile, nginx, systemd |
+| Run the app | A [profile](profiles/README.md) that you write | Access control, business rules, browser, load, web vulnerabilities, random input |
+| Server | The output of [`server_check.sh`](scripts/server_check.sh) | Updates, accounts, SSH, firewall, open ports, services that run as root |
+| AI review | A Claude API key, off by default | Reads each finding again to point out false alarms |
 
-Tài liệu:
+Documentation:
 
-- [Hướng dẫn sử dụng](docs/huong-dan.md): cài đặt, lần quét đầu tiên, đọc báo cáo, đưa vào CI, xử lý sự cố.
-- [Quy trình hoạt động](docs/quy-trinh.md): từng bước từ lúc nhận source tới lúc ra báo cáo.
-- [Danh sách kiểm tra](docs/kiem-tra.md): mỗi mục kiểm tra cái gì, bằng cách nào, và không kiểm tra được gì.
-- [Viết hồ sơ chạy thử](profiles/README.md): từng bước để thử ứng dụng của bạn.
+- [User guide](docs/guide.md): installing, the first scan, reading the report, CI, troubleshooting.
+- [How it works](docs/how-it-works.md): every step from the source to the report.
+- [List of checks](docs/checks.md): what each check looks for, how, and what it cannot find.
+- [Writing a profile](profiles/README.md): how to test your own running app, step by step.
 
-## Bắt đầu nhanh
+## Quick start
 
-Cần Python 3.11 trở lên, Git và Docker đang chạy. Trên Windows dùng Docker Desktop với WSL2.
+You need Python 3.11 or later, Git, and Docker running. On Windows use Docker Desktop with WSL2.
 
 ```
 git clone https://github.com/Mockletios/ai-software-auditor
@@ -28,63 +30,67 @@ cd ai-software-auditor
 python -m venv .venv
 .venv\Scripts\activate          # Linux, macOS: source .venv/bin/activate
 pip install -e .
-auditor setup                   # build image công cụ, tải dữ liệu CVE
+auditor setup                   # builds the tool image, downloads CVE data
 auditor scan samples/vulnerable-shop
 ```
 
-Mở `audit-results/vulnerable-shop-<thời gian>/report.html`. Đây là dự án mẫu có lỗi cài sẵn, nên kết quả
-đúng là "Chưa được release". Sau đó quét dự án của bạn:
+Open `audit-results/vulnerable-shop-<time>/report.html`. This sample project has bugs built in, so the
+right result is "Do not release". Then scan your own project:
 
 ```
-auditor scan C:\dev\du-an
+auditor scan C:\dev\my-app
 ```
 
-## Giới hạn cần biết
+Add `--lang vi` for reports and messages in Vietnamese.
 
-- Báo cáo không có lỗi nghiêm trọng **không** có nghĩa là phần mềm an toàn. Nó chỉ nói về các mục ghi "Đã
-  kiểm tra". Công cụ không thay được người đánh giá bảo mật.
-- Chỉ quét phần mềm của bạn hoặc phần mềm bạn được phép kiểm tra.
-- Khi chỉ đọc source, auditor không chạy code của dự án. Với `--profile`, code của dự án **được chạy** trong
-  container, nên chỉ dùng với dự án bạn tin tưởng.
-- Đừng chạy auditor trên máy chủ production. Phần chạy thử chỉ hỗ trợ ứng dụng web có OpenAPI, đăng nhập
-  bằng Bearer token và database PostgreSQL.
-- Điểm số là quy ước để so giữa các lần quét, không phải chứng nhận.
+## Know the limits
 
-## Giấy phép
+- A report without serious findings does **not** mean that the software is safe. It only covers the rows
+  marked "Yes" in the table of checks. It does not replace a security reviewer.
+- Only scan software that is yours or that you have permission to test.
+- When it only reads the source, the auditor never runs the project's code. With `--profile` the project's
+  code **does run** in containers, so use it only with projects that you trust.
+- Do not run the auditor on a production server. Testing a running app supports web apps with OpenAPI,
+  Bearer token login and a PostgreSQL database.
+- The scores are a convention for comparing scans, not a certificate.
 
-Code trong repo này dùng [Apache-2.0](LICENSE). Các công cụ mà nó gọi có giấy phép riêng. Repo không chứa
-chúng, `auditor setup` tải chúng về máy bạn.
+## License
 
-| Công cụ | Giấy phép |
+The code in this repo is under [Apache-2.0](LICENSE). The tools it calls have their own licenses. They are
+not in this repo, `auditor setup` downloads them to your machine.
+
+| Tool | License |
 | --- | --- |
 | Trivy, ZAP, Playwright | Apache-2.0 |
 | Gitleaks, Ruff, ESLint, Schemathesis | MIT |
 | Gixy (gixy-ng), Hypothesis | MPL-2.0 |
 | Semgrep | LGPL-2.1 |
 | k6 | AGPL-3.0 |
-| Bộ rule của Semgrep | [Semgrep Rules License](https://semgrep.dev/legal/rules-license), không phải mã nguồn mở |
+| Semgrep's rules | [Semgrep Rules License](https://semgrep.dev/legal/rules-license), not open source |
 
-**Lưu ý về bộ rule của Semgrep:** bạn chỉ được dùng cho công việc nội bộ của mình. Bạn không được phân phối
-bộ rule hoặc cung cấp nó cho người khác như một dịch vụ. Vì vậy đừng đẩy image `security-audit-tools:local`
-lên registry công khai, và đừng mở dịch vụ quét code cho khách hàng bằng bộ rule này.
+**About Semgrep's rules:** you may only use them for your own internal work. You may not distribute them or
+offer them to others as a service. So do not push the image `security-audit-tools:local` to a public
+registry, and do not run a code scanning service for customers with these rules.
 
-## Phát triển
+## Development
 
-Đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước khi gửi thay đổi. Báo lỗ hổng theo [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. Report vulnerabilities as described in
+[SECURITY.md](SECURITY.md).
 
-| Thư mục | Nội dung |
+| Folder | Content |
 | --- | --- |
-| [`src/auditor`](src/auditor/README.md) | Chương trình chính |
-| [`src/auditor/adapters`](src/auditor/adapters/README.md) | Kết nối từng công cụ quét |
-| [`src/auditor/live`](src/auditor/live/README.md) | Chạy thử ứng dụng trong bản sao riêng |
-| [`profiles`](profiles/README.md) | Cách viết hồ sơ chạy thử, và nơi để hồ sơ của bạn |
-| [`reviewed`](reviewed/README.md) | Nơi để danh sách cảnh báo đã xem xét |
-| [`docker`](docker/README.md) | Image chứa công cụ |
-| [`samples`](samples/README.md) | Dự án mẫu có lỗi cài sẵn |
-| [`tests`](tests/README.md) | Kiểm thử |
-| [`docs`](docs) | Hướng dẫn, quy trình, danh sách kiểm tra |
-| `scripts` | `server_check.sh` kiểm tra máy chủ, `sync.py` đồng bộ với GitHub, `check_changelog.py` chạy trong CI |
+| [`src/auditor`](src/auditor/README.md) | The program |
+| [`src/auditor/adapters`](src/auditor/adapters/README.md) | One adapter for each scanner |
+| [`src/auditor/live`](src/auditor/live/README.md) | Runs an app in an isolated copy |
+| [`profiles`](profiles/README.md) | How to write a profile, and a place for yours |
+| [`reviewed`](reviewed/README.md) | A place for your lists of reviewed findings |
+| [`docker`](docker/README.md) | The images with the tools |
+| [`samples`](samples/README.md) | Sample projects with bugs built in |
+| [`tests`](tests/README.md) | Tests |
+| [`docs`](docs) | Guide, how it works, list of checks, and `vi/` with the Vietnamese versions |
+| `scripts` | `server_check.sh` checks a server, `sync.py` syncs with GitHub, `check_changelog.py` runs in CI |
 
-## Changelog / Cập nhật
+## Changelog
 
-- 2026-12-24 · Bản 0.7.0: bản mã nguồn mở đầu tiên, có tài liệu và script kiểm tra máy chủ dùng chung (`docs/`, `scripts/server_check.sh`)
+- 2026-12-25 · PR #1 · Version 0.8.0: English is the default for reports, messages and docs. `--lang vi` keeps Vietnamese reports, and the user docs are still available in Vietnamese (`README.vi.md`, `docs/vi/`). `server_check.sh` now prints English
+- 2026-12-24 · Version 0.7.0: first open source version, with docs and a general server check script (`docs/`, `scripts/server_check.sh`)

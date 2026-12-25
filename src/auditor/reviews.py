@@ -1,7 +1,7 @@
-"""Danh sách cảnh báo đã xem xét, để lần quét sau tập trung vào cảnh báo mới.
+"""List of reviewed findings, so that the next scan can focus on new ones.
 
-Danh sách do người chạy auditor đưa vào, không bao giờ đọc từ source được audit. Nó không xóa cảnh
-báo, không đổi điểm và không đổi cổng release.
+The person who runs the auditor provides the list. It is never read from the audited source. It
+does not delete findings, and does not change the score or the release gate.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
+from auditor.i18n import t
 from auditor.models import AuditResult, Finding, Review, ReviewState
 
 
@@ -41,7 +42,8 @@ def load(path: Path) -> ReviewList:
     try:
         return ReviewList.model_validate_json(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValidationError) as error:
-        raise ReviewError(f"Không đọc được danh sách đã xem xét {path}: {error}") from error
+        message = t("Cannot read the reviewed list {path}: {error}", path=path, error=error)
+        raise ReviewError(message) from error
 
 
 def save(path: Path, reviews: ReviewList) -> None:
@@ -63,7 +65,7 @@ def _file_hash(root: Path, path: str) -> str:
     file = (root / path).resolve()
     if not path or not file.is_relative_to(root) or not file.is_file():
         return ""
-    # Git trên Windows có thể đổi ký tự xuống dòng, nội dung vẫn là một.
+    # Git on Windows can change line endings, the content is still the same.
     content = file.read_bytes().replace(b"\r\n", b"\n")
     return hashlib.sha256(content).hexdigest()
 
@@ -74,7 +76,7 @@ def apply(findings: Iterable[Finding], reviews: ReviewList) -> None:
         entry = entries.get(finding.fingerprint)
         if not entry or (entry.rule, entry.path) != (finding.rule, finding.path):
             continue
-        # Mã nhận dạng chỉ tính dòng có lỗi. File đổi thì lý do cũ có thể không còn đúng.
+        # The fingerprint covers only the reported line. In a changed file the reason may not hold.
         if entry.file_hash != finding.file_hash:
             state = ReviewState.OUTDATED
         elif entry.confirmed_by:
@@ -92,22 +94,29 @@ def apply(findings: Iterable[Finding], reviews: ReviewList) -> None:
 def add(
     reviews: ReviewList, result: AuditResult, fingerprints: list[str], *, reason: str, by: str
 ) -> None:
-    """Ghi đánh giá mới, luôn ở trạng thái chờ xác nhận."""
+    """Record a new judgement, always waiting for confirmation."""
     if reviews.project != result.project.name:
         raise ReviewError(
-            f"Danh sách này của dự án {reviews.project}, không phải {result.project.name}."
+            t(
+                "This list belongs to {other}, not {name}.",
+                other=reviews.project,
+                name=result.project.name,
+            )
         )
     if not reason.strip() or not by.strip():
-        raise ReviewError("Cần có lý do và tên người đánh giá.")
+        raise ReviewError(t("A reason and the reviewer's name are required."))
     found = {finding.fingerprint: finding for finding in result.findings}
     entries = {entry.fingerprint: entry for entry in reviews.items}
     for fingerprint in fingerprints:
         finding = found.get(fingerprint)
         if not finding:
-            raise ReviewError(f"Không có cảnh báo {fingerprint} trong kết quả này.")
+            raise ReviewError(t("This result has no finding {id}.", id=fingerprint))
         if not finding.file_hash:
             raise ReviewError(
-                f"Cảnh báo {fingerprint} không gắn với file nào hiện có, không ghi được."
+                t(
+                    "Finding {id} is not tied to an existing file, so it cannot be recorded.",
+                    id=fingerprint,
+                )
             )
         entries[fingerprint] = Entry(
             fingerprint=fingerprint,
@@ -122,12 +131,12 @@ def add(
 
 
 def confirm(reviews: ReviewList, fingerprints: list[str], *, by: str) -> int:
-    """Người thật xác nhận. Không có mã nào thì xác nhận mọi mục đang chờ."""
+    """A person confirms. Without ids, every waiting entry is confirmed."""
     if not by.strip():
-        raise ReviewError("Cần có tên người xác nhận.")
+        raise ReviewError(t("The name of the person who confirms is required."))
     unknown = set(fingerprints) - {entry.fingerprint for entry in reviews.items}
     if unknown:
-        raise ReviewError("Không có trong danh sách: " + ", ".join(sorted(unknown)))
+        raise ReviewError(t("Not in the list: {ids}", ids=", ".join(sorted(unknown))))
     count = 0
     for entry in reviews.items:
         if entry.confirmed_by or (fingerprints and entry.fingerprint not in fingerprints):

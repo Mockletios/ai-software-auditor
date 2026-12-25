@@ -1,4 +1,4 @@
-"""Giao diện chung của mọi công cụ quét."""
+"""The interface shared by all scanners."""
 
 from __future__ import annotations
 
@@ -7,18 +7,19 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
+from auditor.i18n import t
 from auditor.models import Finding, Project
 from auditor.sandbox import SOURCE_MOUNT, Output
 
 
 class ToolError(Exception):
-    """Công cụ chạy lỗi hoặc trả về dữ liệu không đọc được."""
+    """The tool failed or returned data that cannot be read."""
 
 
 @dataclass(frozen=True)
 class Command:
     args: list[str]
-    workdir: str = "/tmp"  # noqa: S108 - đường dẫn trong container
+    workdir: str = "/tmp"  # noqa: S108 - a path in the container
     ok_codes: tuple[int, ...] = (0,)
 
 
@@ -27,14 +28,14 @@ class Adapter(ABC):
 
     @abstractmethod
     def commands(self, project: Project) -> list[Command]:
-        """Các lệnh cần chạy. Danh sách rỗng nghĩa là không áp dụng cho dự án này."""
+        """Commands to run. An empty list means the tool does not apply to this project."""
 
     @abstractmethod
     def parse(self, output: Output) -> list[Finding]:
-        """Đổi kết quả của công cụ sang định dạng chung."""
+        """Convert the tool's output to the common format."""
 
     def combine(self, findings: list[Finding]) -> list[Finding]:
-        """Gộp kết quả của nhiều lệnh. Mặc định giữ nguyên."""
+        """Combine the results of several commands. Keeps them as they are by default."""
         return findings
 
 
@@ -42,8 +43,8 @@ def load_json(output: Output) -> Any:
     try:
         return json.loads(output.stdout)
     except json.JSONDecodeError as error:
-        detail = output.stderr.strip()[-300:] or "không có thông báo"
-        raise ToolError(f"Kết quả không phải JSON hợp lệ ({detail})") from error
+        detail = output.stderr.strip()[-300:] or t("no message")
+        raise ToolError(t("The output is not valid JSON ({detail})", detail=detail)) from error
 
 
 def relative(path: str) -> str:

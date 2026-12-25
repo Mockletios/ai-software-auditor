@@ -1,4 +1,4 @@
-"""Tải Trivy, Gitleaks và rule Semgrep khi build image, kiểm tra SHA-256 trước khi dùng."""
+"""Downloads Trivy, Gitleaks and the Semgrep rules at build time and checks their SHA-256."""
 
 import hashlib
 import io
@@ -13,7 +13,7 @@ SHA256 = {
     ("gitleaks", "amd64"): "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
     ("gitleaks", "arm64"): "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
 }
-# Chỉ lấy các thư mục rule cần dùng, bỏ file test đi kèm.
+# Only the rule folders that are used, without their test files.
 RULE_DIRS = {
     "bash",
     "c",
@@ -41,7 +41,7 @@ def fetch_binary(name: str, arch: str, url: str, out: pathlib.Path) -> None:
     data = download(url)
     digest = hashlib.sha256(data).hexdigest()
     if digest != SHA256[(name, arch)]:
-        sys.exit(f"SHA-256 của {name} không khớp: {digest}")
+        sys.exit(f"SHA-256 of {name} does not match: {digest}")
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         target = out / name
         target.write_bytes(tar.extractfile(name).read())
@@ -49,7 +49,7 @@ def fetch_binary(name: str, arch: str, url: str, out: pathlib.Path) -> None:
 
 
 def fetch_rules(commit: str, out: pathlib.Path) -> None:
-    # Địa chỉ chứa commit SHA nên nội dung cố định. Hash của file nén do GitHub tạo thì không.
+    # The address has the commit SHA, so its content is fixed. The hash of GitHub's archive is not.
     data = download(f"https://codeload.github.com/semgrep/semgrep-rules/tar.gz/{commit}")
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         for member in tar.getmembers():

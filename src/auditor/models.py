@@ -1,4 +1,4 @@
-"""Định dạng chung cho mọi lỗi và kết quả, dù do công cụ nào tìm ra."""
+"""The common format of every finding and result, whichever tool produced it."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ class Severity(StrEnum):
 
     @property
     def rank(self) -> int:
-        """0 là nặng nhất."""
+        """0 is the most severe."""
         return list(Severity).index(self)
 
     def lowered(self) -> Severity:
@@ -25,7 +25,7 @@ class Severity(StrEnum):
 
 
 class Group(StrEnum):
-    """Năm nhóm điểm của báo cáo."""
+    """The five scored groups of the report."""
 
     QUALITY = "quality"
     SECURITY = "security"
@@ -41,7 +41,7 @@ class Status(StrEnum):
 
 
 class AiReview(BaseModel):
-    """Nhận xét của AI. Không bao giờ thay thế hay xóa lỗi gốc của công cụ."""
+    """The AI's opinion. It never replaces or deletes the tool's finding."""
 
     verdict: Status
     reason: str
@@ -56,7 +56,7 @@ class ReviewState(StrEnum):
 
 
 class Review(BaseModel):
-    """Đánh giá lấy từ danh sách đã xem xét, xem `reviews.py`."""
+    """A judgement from the reviewed list, see `reviews.py`."""
 
     state: ReviewState
     reason: str
@@ -90,7 +90,7 @@ class Finding(BaseModel):
 
     @property
     def set_aside(self) -> bool:
-        """Đưa sang mục riêng trong báo cáo. Lỗi High và Critical luôn ở lại danh sách chính."""
+        """Moved to its own section of the report. High and Critical stay in the main list."""
         return (
             self.review is not None
             and self.review.state is not ReviewState.OUTDATED
@@ -113,7 +113,7 @@ class ToolRun(BaseModel):
 
 
 class Coverage(BaseModel):
-    """Một mục trong bảng "đã kiểm tra gì, chưa kiểm tra gì"."""
+    """One row of the table of what was and was not checked."""
 
     name: str
     group: Group
@@ -122,7 +122,7 @@ class Coverage(BaseModel):
 
 
 class GitState(BaseModel):
-    """`behind` là None khi không có nhánh chính để so."""
+    """`behind` is None when there is no main branch to compare with."""
 
     commit: str
     branch: str = ""

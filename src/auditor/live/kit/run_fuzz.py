@@ -1,4 +1,4 @@
-"""Gửi dữ liệu ngẫu nhiên vào mọi route bằng Schemathesis, với quyền của người dùng thường."""
+"""Sends random data to every route with Schemathesis, as an ordinary user."""
 
 import json
 import os

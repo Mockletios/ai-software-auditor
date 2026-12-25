@@ -1,4 +1,4 @@
-"""Danh sách công cụ. Thay hoặc thêm công cụ chỉ cần sửa ở đây."""
+"""The list of tools. To add or replace a tool, change it here."""
 
 from auditor.adapters.base import Adapter, ToolError
 from auditor.adapters.eslint import Eslint
