@@ -2,25 +2,25 @@
 <details class="finding"{% if finding.severity.value in ("critical", "high") %} open{% endif %}>
   <summary>
     <span class="title">{{ finding.title }}</span>
-    <span class="where">{{ finding.path or "Toàn dự án" }}{% if finding.line %}:{{ finding.line }}{% endif %}</span>
-    <span class="status {{ finding.effective_status.value }}">{{ status_label[finding.effective_status] }}</span>
+    <span class="where">{{ finding.path or t("Whole project") }}{% if finding.line %}:{{ finding.line }}{% endif %}</span>
+    <span class="status {{ finding.effective_status.value }}">{{ t(status_label[finding.effective_status]) }}</span>
   </summary>
   <div class="body">
     <p>{{ finding.message }}</p>
     {% if finding.evidence %}<pre>{{ finding.evidence }}</pre>{% endif %}
     {% if finding.ai %}
-    <p><b>Nhận xét của AI</b> ({{ finding.ai.model }}): {{ finding.ai.reason }}</p>
+    <p><b>{{ t("AI review") }}</b> ({{ finding.ai.model }}): {{ finding.ai.reason }}</p>
     {% endif %}
     {% if finding.review %}
-    <p><b>{{ review_label[finding.review.state] }}</b> ({{ finding.review.assessed_by }} đánh giá{% if finding.review.confirmed_by %}, {{ finding.review.confirmed_by }} xác nhận{% endif %}): {{ finding.review.reason }}</p>
+    <p><b>{{ t(review_label[finding.review.state]) }}</b> ({{ t("judged by {name}", name=finding.review.assessed_by) }}{% if finding.review.confirmed_by %}, {{ t("confirmed by {name}", name=finding.review.confirmed_by) }}{% endif %}): {{ finding.review.reason }}</p>
     {% endif %}
     {% set fix = (finding.ai.fix if finding.ai else "") or finding.fix %}
-    {% if fix %}<p><b>Cách sửa:</b> {{ fix }}</p>{% endif %}
+    {% if fix %}<p><b>{{ t("Fix:") }}</b> {{ fix }}</p>{% endif %}
     <p class="meta">
-      {{ group_label[finding.group] }} · {{ finding.tools | join(", ") }} · {{ finding.rule }}
+      {{ t(group_label[finding.group]) }} · {{ finding.tools | map("translate") | join(", ") }} · {{ finding.rule }}
       {% if finding.cwe %}· {{ finding.cwe | join(", ") }}{% endif %}
-      · mã {{ finding.fingerprint }}
-      {% if finding.reference | safe_url %}· <a href="{{ finding.reference | safe_url }}" rel="noreferrer">tài liệu</a>{% endif %}
+      · {{ t("id {id}", id=finding.fingerprint) }}
+      {% if finding.reference | safe_url %}· <a href="{{ finding.reference | safe_url }}" rel="noreferrer">{{ t("reference") }}</a>{% endif %}
     </p>
   </div>
 </details>
@@ -30,27 +30,27 @@
 <details class="finding">
   <summary>
     <span class="title">{{ first.title }}</span>
-    <span class="where">{{ same | length }} chỗ</span>
+    <span class="where">{{ t("{count} places", count=same | length) }}</span>
     <span class="status">{{ first.rule }}</span>
   </summary>
   <div class="body">
     <p>{{ first.message }}</p>
     <ul>
     {% for finding in same[:places] %}
-      <li class="where">{{ finding.path or "Toàn dự án" }}{% if finding.line %}:{{ finding.line }}{% endif %}</li>
+      <li class="where">{{ finding.path or t("Whole project") }}{% if finding.line %}:{{ finding.line }}{% endif %}</li>
     {% endfor %}
     </ul>
-    {% if same | length > places %}<p>Còn {{ same | length - places }} chỗ nữa trong findings.json.</p>{% endif %}
+    {% if same | length > places %}<p>{{ t("{count} more places in findings.json.", count=same | length - places) }}</p>{% endif %}
   </div>
 </details>
 {% endmacro %}
 <!doctype html>
-<html lang="vi">
+<html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width">
-<title>Báo cáo audit {{ project.name }}</title>
+<title>{{ t("Audit report: {name}", name=project.name) }}</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceaf2);--soft:light-dark(#5b5a63,#a9a8b8);--line:light-dark(#d9d9e0,#2c2e42);--panel:light-dark(#f4f4f7,#171929);--accent:light-dark(#1d2bd8,#97a0ff);--bad:light-dark(#b3121d,#ff8b8b);--good:light-dark(#0b6b3a,#7bd8a4)}
 *{box-sizing:border-box;min-width:0}
@@ -90,9 +90,9 @@ footer{margin:48px 0;color:var(--soft);font-size:14px}
 </head>
 <body>
 <header class="{{ result.gate.value }}"><div>
-  <h1>{{ gate_label[result.gate] }}</h1>
+  <h1>{{ t(gate_label[result.gate]) }}</h1>
   <p>{{ result.gate_reasons | join(" ") }}</p>
-  <p>{{ project.name }} · {{ started }} · {{ project.file_count }} file{% if project.git %} · {{ project.git.branch or "không ở nhánh nào" }} ({{ project.git.commit[:8] }}){% endif %}</p>
+  <p>{{ project.name }} · {{ started }} · {{ t("{count} files", count=project.file_count) }}{% if project.git %} · {{ project.git.branch or t("not on a branch") }} ({{ project.git.commit[:8] }}){% endif %}</p>
   <div class="counts">
     <span><b>{{ active["critical"] | length }}</b>Critical</span>
     <span><b>{{ active["high"] | length }}</b>High</span>
@@ -100,83 +100,83 @@ footer{margin:48px 0;color:var(--soft);font-size:14px}
     <span><b>{{ active["low"] | length }}</b>Low</span>
   </div>
   {% if pending or confirmed %}
-  <p>Chưa tính {{ pending | length + confirmed | length }} cảnh báo đã xem xét, nằm ở mục riêng phía dưới. Điểm vẫn tính cả các cảnh báo này.</p>
+  <p>{{ t("{count} reviewed findings are not counted here, they are in their own section below. The scores still include them.", count=pending | length + confirmed | length) }}</p>
   {% endif %}
 </div></header>
 <main>
-<h2>Phạm vi kiểm tra</h2>
-<p>Báo cáo chỉ nói về những mục có ghi "Có". Mục ghi "Chưa" không có nghĩa là an toàn.</p>
+<h2>{{ t("What was checked") }}</h2>
+<p>{{ t("The report only covers rows marked Yes. No means unknown, not safe.") }}</p>
 <div class="wrap"><table>
-  <thead><tr><th>Mục</th><th>Kiểm tra</th><th>Ghi chú</th></tr></thead>
+  <thead><tr><th>{{ t("Check") }}</th><th>{{ t("Checked") }}</th><th>{{ t("Note") }}</th></tr></thead>
   <tbody>
   {% for item in result.coverage %}
-  <tr><td>{{ item.name }}</td><td class="{{ 'yes' if item.checked else 'no' }}">{{ "Có" if item.checked else "Chưa" }}</td><td>{{ item.note }}</td></tr>
+  <tr><td>{{ item.name }}</td><td class="{{ 'yes' if item.checked else 'no' }}">{{ t("Yes") if item.checked else t("No") }}</td><td>{{ item.note }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% for note in project.notes %}<p>{{ note }}</p>{% endfor %}
 <p>{{ result.ai_note }}</p>
 
-<h2>Điểm theo nhóm</h2>
+<h2>{{ t("Scores by group") }}</h2>
 {% for item in result.scores %}
 <div class="score">
-  <span>{{ group_label[item.group] }} ({{ item.weight }}%)</span>
+  <span>{{ t(group_label[item.group]) }} ({{ item.weight }}%)</span>
   {% if item.score is none %}
-  <span class="bar"></span><span class="empty">Chưa đánh giá</span>
+  <span class="bar"></span><span class="empty">{{ t("Not checked") }}</span>
   {% else %}
   <span class="bar"><i style="width:{{ item.score }}%"></i></span><span><b>{{ item.score }}</b>/100</span>
   {% endif %}
 </div>
 {% if item.note %}<div class="meta">{{ item.note }}</div>{% endif %}
 {% endfor %}
-<p class="meta">Đây là điểm quy ước, trừ theo số lỗi và mức độ. Không có điểm tổng khi còn nhóm chưa đánh giá đủ.</p>
+<p class="meta">{{ t("These are conventional scores, reduced by the number and severity of findings. There is no overall score while a group is not fully checked.") }}</p>
 
-<h2>Lỗi cần xử lý</h2>
+<h2>{{ t("Findings to handle") }}</h2>
 {% for severity, items in active.items() if items %}
 <h3>{{ severity.value | capitalize }} ({{ items | length }})</h3>
 {% if severity.value == "low" %}
-<p>Gộp theo loại. Danh sách đầy đủ nằm trong findings.json.</p>
+<p>{{ t("Grouped by kind. The full list is in findings.json.") }}</p>
 {% for same in low %}{{ kind(same) if same | length > 1 else card(same[0]) }}{% endfor %}
 {% else %}
 {% for finding in items[:limit] %}{{ card(finding) }}{% endfor %}
 {% endif %}
-{% if severity.value != "low" and items | length > limit %}<p>Còn {{ items | length - limit }} lỗi nữa trong findings.json.</p>{% endif %}
+{% if severity.value != "low" and items | length > limit %}<p>{{ t("{count} more findings in findings.json.", count=items | length - limit) }}</p>{% endif %}
 {% else %}
-<p>{{ "Không có cảnh báo nào ngoài những cảnh báo đã xem xét." if pending or confirmed or dismissed else "Không có cảnh báo nào trong phần đã kiểm tra." }}</p>
+<p>{{ t("No findings other than the reviewed ones.") if pending or confirmed or dismissed else t("No findings in the parts that were checked.") }}</p>
 {% endfor %}
 
 {% if pending %}
-<h2>Đã đánh giá, chờ người xác nhận ({{ pending | length }})</h2>
-<p>Chưa có người có trách nhiệm nào xác nhận các đánh giá này.</p>
+<h2>{{ t("Judged, waiting for a person to confirm") }} ({{ pending | length }})</h2>
+<p>{{ t("Nobody in charge has confirmed these judgements yet.") }}</p>
 {% for finding in pending[:limit] %}{{ card(finding) }}{% endfor %}
 {% endif %}
 
 {% if confirmed %}
-<h2>Đã xem xét và xác nhận ({{ confirmed | length }})</h2>
-<p>Cảnh báo tự quay lại danh sách chính khi file chứa nó thay đổi.</p>
+<h2>{{ t("Reviewed and confirmed") }} ({{ confirmed | length }})</h2>
+<p>{{ t("A finding returns to the main list when its file changes.") }}</p>
 {% for finding in confirmed[:limit] %}{{ card(finding) }}{% endfor %}
 {% endif %}
 
 {% if dismissed %}
-<h2>AI cho là báo sai ({{ dismissed | length }})</h2>
-<p>Hãy xem lại trước khi bỏ qua, nhất là lỗi High và Critical. AI có thể nhầm.</p>
+<h2>{{ t("False positive according to AI") }} ({{ dismissed | length }})</h2>
+<p>{{ t("Look again before ignoring them, above all High and Critical. AI can be wrong.") }}</p>
 {% for finding in dismissed[:limit] %}{{ card(finding) }}{% endfor %}
 {% endif %}
 
-<h2>Dự án và công cụ</h2>
+<h2>{{ t("Project and tools") }}</h2>
 <div class="wrap"><table><tbody>
-  <tr><th>Nguồn</th><td>{{ project.source }}</td></tr>
-  {% if project.git and project.git.base %}<tr><th>So với {{ project.git.base }}</th><td>Thiếu {{ project.git.behind }} commit, có thêm {{ project.git.ahead }} commit. Tính theo lần git fetch gần nhất trên máy.</td></tr>{% endif %}
-  <tr><th>Ngôn ngữ</th><td>{% for name, count in project.languages.items() %}{{ name }} ({{ count }} file){{ ", " if not loop.last }}{% else %}Không nhận diện được{% endfor %}</td></tr>
-  {% if project.frameworks %}<tr><th>Framework</th><td>{{ project.frameworks | join(", ") }}</td></tr>{% endif %}
-  {% if project.databases %}<tr><th>Database</th><td>{{ project.databases | join(", ") }}</td></tr>{% endif %}
-  <tr><th>Sandbox</th><td>{{ "gVisor" if result.sandbox_runtime == "runsc" else "Docker (chưa có gVisor)" }}, không có mạng</td></tr>
+  <tr><th>{{ t("Source") }}</th><td>{{ project.source }}</td></tr>
+  {% if project.git and project.git.base %}<tr><th>{{ t("Compared with {base}", base=project.git.base) }}</th><td>{{ t("{behind} commits behind, {ahead} commits ahead, counted against the last git fetch on this machine.", behind=project.git.behind, ahead=project.git.ahead) }}</td></tr>{% endif %}
+  <tr><th>{{ t("Languages") }}</th><td>{% for name, count in project.languages.items() %}{{ name }} ({{ t("{count} files", count=count) }}){{ ", " if not loop.last }}{% else %}{{ t("Not recognised") }}{% endfor %}</td></tr>
+  {% if project.frameworks %}<tr><th>{{ t("Frameworks") }}</th><td>{{ project.frameworks | join(", ") }}</td></tr>{% endif %}
+  {% if project.databases %}<tr><th>{{ t("Databases") }}</th><td>{{ project.databases | join(", ") }}</td></tr>{% endif %}
+  <tr><th>Sandbox</th><td>{{ "gVisor" if result.sandbox_runtime == "runsc" else t("Docker (without gVisor)") }}, {{ t("no network") }}</td></tr>
 </tbody></table></div>
 <div class="wrap"><table>
-  <thead><tr><th>Công cụ</th><th>Trạng thái</th><th>Cảnh báo</th><th>Ghi chú</th></tr></thead>
+  <thead><tr><th>{{ t("Tool") }}</th><th>{{ t("Status") }}</th><th>{{ t("Findings") }}</th><th>{{ t("Note") }}</th></tr></thead>
   <tbody>
   {% for run in result.runs %}
-  <tr><td>{{ run.tool }}</td><td class="{{ 'no' if run.state.value == 'failed' }}">{{ state_label[run.state] }}</td><td>{{ run.count }}</td><td>{{ run.note }}</td></tr>
+  <tr><td>{{ t(run.tool) }}</td><td class="{{ 'no' if run.state.value == 'failed' }}">{{ t(state_label[run.state]) }}</td><td>{{ run.count }}</td><td>{{ run.note }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

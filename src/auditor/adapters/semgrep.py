@@ -10,7 +10,7 @@ RULE_DIRS = {
     "python", "javascript", "typescript", "go", "java", "kotlin", "php", "ruby", "rust",
     "csharp", "c", "scala", "swift", "bash",
 }  # fmt: skip
-# Báo nhầm khi __init__ có lambda. Ruff có rule PLE0101 kiểm tra đúng lỗi này.
+# Wrong when __init__ contains a lambda. Ruff's PLE0101 checks the same problem correctly.
 REPLACED_BY_RUFF = "python.lang.correctness.return-in-init"
 SEVERITY = {"ERROR": Severity.HIGH, "WARNING": Severity.MEDIUM, "INFO": Severity.LOW}
 
@@ -39,17 +39,17 @@ class Semgrep(Adapter):
             metadata = extra.get("metadata", {})
             rule = item["check_id"].removeprefix("opt.semgrep-rules.")
             is_security = metadata.get("category") == "security" or ".security." in rule
-            # Bỏ các rule về phong cách và i18n: hàng trăm cảnh báo, gần như không có lỗi thật.
+            # Skip style and i18n rules: hundreds of findings, almost never a real problem.
             if not is_security and metadata.get("category") != "correctness":
                 continue
             if rule == REPLACED_BY_RUFF:
                 continue
             severity = SEVERITY.get(extra.get("severity", ""), Severity.LOW)
-            # Giữ nguyên mức khi hậu quả nặng, như SQL injection, dù công cụ chưa chắc chắn.
+            # Keep the severity when the impact is high, such as SQL injection, even if uncertain.
             unsure = "LOW" in (metadata.get("confidence"), metadata.get("likelihood"))
             if unsure and metadata.get("impact") != "HIGH":
                 severity = severity.lowered()
-            # Rule "audit" chỉ đánh dấu chỗ nên đọc lại, không khẳng định có lỗ hổng.
+            # "audit" rules only mark code worth reading, they do not claim a vulnerability.
             if ".audit." in rule and metadata.get("confidence") == "LOW":
                 severity = max(severity, Severity.MEDIUM, key=lambda level: level.rank)
             if not is_security:

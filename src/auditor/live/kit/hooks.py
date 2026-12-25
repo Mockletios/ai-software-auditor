@@ -1,4 +1,4 @@
-"""Hook của Schemathesis: ghi lại mọi câu trả lời lỗi 5xx theo từng route."""
+"""Schemathesis hook: records every 5xx response by route."""
 
 import json
 

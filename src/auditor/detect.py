@@ -1,4 +1,4 @@
-"""Nhận diện ngôn ngữ, framework, database và file cấu hình bằng cách đọc file, không chạy gì."""
+"""Detects languages, frameworks, databases and configuration by reading files. Runs nothing."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import tomllib
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
+from auditor.i18n import t
 from auditor.models import Project
 
 LANGUAGES = {
@@ -23,7 +24,7 @@ MANIFESTS = {
     "pom.xml", "gradle.lockfile", "composer.lock", "Gemfile.lock", "Cargo.lock",
     "build.gradle", "build.gradle.kts", "composer.json", "Gemfile", "Cargo.toml", "Pipfile",
 }  # fmt: skip
-# Trivy chỉ đọc file lock của các file này. File lock có thể nằm ở thư mục cha.
+# For these files Trivy only reads the lock file, which can be in a parent folder.
 LOCK_OF = {
     "build.gradle": "gradle.lockfile", "build.gradle.kts": "gradle.lockfile",
     "composer.json": "composer.lock", "Gemfile": "Gemfile.lock", "Cargo.toml": "Cargo.lock",
@@ -90,14 +91,17 @@ def detect(root: Path, name: str, source: str, notes: list[str]) -> Project:
     ]
     if project.unpinned_manifests:
         project.notes.append(
-            "Có thư viện không ghi phiên bản cố định nên không tra được lỗ hổng: "
-            + ", ".join(project.unpinned_manifests)
+            t(
+                "Some dependencies have no pinned version, so vulnerabilities cannot be checked: "
+                "{files}",
+                files=", ".join(project.unpinned_manifests),
+            )
         )
     return project
 
 
 def _needs_lock(filename: str, text: str) -> bool:
-    """File có khai báo thư viện nhưng tự nó không cho biết phiên bản đang cài."""
+    """The file declares dependencies but does not say which versions are installed."""
     if filename.lower().startswith("requirements"):
         return _has_unpinned(text)
     if filename in LOCK_OF:
@@ -110,7 +114,7 @@ def _needs_lock(filename: str, text: str) -> bool:
         if filename == "package.json":
             return bool(json.loads(text).get("dependencies"))
     except (ValueError, AttributeError, TypeError, RecursionError):
-        return True  # Không đọc được thì không được coi là đã tra lỗ hổng.
+        return True  # Unreadable means unknown, not checked.
     return False
 
 
@@ -119,7 +123,7 @@ def _is_locked(path: str, manifests: list[str], unlocked: list[str]) -> bool:
     if manifest.name.lower().startswith("requirements"):
         return False
     if manifest.name == "package.json" or manifest.name in LOCK_OF:
-        # Workspace dùng chung file lock ở thư mục cha.
+        # Workspaces share one lock file in a parent folder.
         locks = NODE_LOCKS if manifest.name == "package.json" else {LOCK_OF[manifest.name]}
         return any(str(folder / lock) in manifests for folder in manifest.parents for lock in locks)
     pinned = {

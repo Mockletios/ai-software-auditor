@@ -1,5 +1,7 @@
 # Hướng dẫn sử dụng
 
+[English](../guide.md) · **Tiếng Việt**
+
 1. [Cài đặt](#1-cài-đặt)
 2. [Lần quét đầu tiên](#2-lần-quét-đầu-tiên)
 3. [Đọc báo cáo](#3-đọc-báo-cáo)
@@ -36,6 +38,16 @@ Phải cài bằng `pip install -e .` từ repo, vì `auditor setup` cần thư 
 | `auditor setup` | Lần đầu, và sau khi cập nhật repo này |
 | `auditor setup --live` | Như trên, thêm image để chạy thử ứng dụng |
 | `auditor update` | Tải dữ liệu CVE mới, nên chạy trước mỗi lần quét quan trọng |
+
+Mặc định auditor dùng tiếng Anh. Thêm `--lang vi` vào lệnh, hoặc đặt biến môi trường để luôn dùng tiếng Việt:
+
+```
+setx AUDITOR_LANG vi             # Windows, rồi mở cửa sổ lệnh mới
+export AUDITOR_LANG=vi           # Linux, macOS, thêm vào ~/.bashrc để giữ lâu dài
+```
+
+Phần trợ giúp `--help`, script máy chủ và mô tả do Semgrep, Trivy, ZAP... viết vẫn là tiếng Anh. Các thông báo
+trong tài liệu này là của bản tiếng Việt.
 
 ## 2. Lần quét đầu tiên
 
@@ -104,9 +116,9 @@ auditor scan samples/live-shop --profile samples/live-shop/profile
 
 Auditor dựng một bản sao trên máy bạn với database trống và tài khoản giả, trong mạng Docker không ra được
 Internet, chạy bảy nhóm kiểm thử, rồi xóa bản sao. Báo cáo phải có đủ 8 lỗi ghi trong
-[README của cửa hàng mẫu](../samples/live-shop/README.md).
+[README của cửa hàng mẫu](../../samples/live-shop/README.md).
 
-Viết hồ sơ cho dự án của bạn theo [hướng dẫn này](../profiles/README.md), rồi:
+Viết hồ sơ cho dự án của bạn theo [hướng dẫn này](viet-ho-so.md), rồi:
 
 ```
 auditor scan C:\dev\du-an --profile profiles/du-an
@@ -125,7 +137,7 @@ Auditor không kết nối tới máy chủ. Quản trị viên đọc rồi t�
 sudo bash server_check.sh /opt/ung-dung > server-report.txt
 ```
 
-Script nằm ở [`scripts/server_check.sh`](../scripts/server_check.sh). Phần `/opt/ung-dung` là tùy chọn, để
+Script nằm ở [`scripts/server_check.sh`](../../scripts/server_check.sh). Phần `/opt/ung-dung` là tùy chọn, để
 kiểm tra quyền của file `.env` và khóa. Chép `server-report.txt` về máy chạy auditor:
 
 ```
@@ -134,6 +146,7 @@ auditor scan C:\dev\du-an --server-report server-report.txt
 
 - File bị thiếu dòng thì bị từ chối. File quá 30 ngày thì mục này ghi "Chưa".
 - Địa chỉ IP được thay bằng `[IP]` trong báo cáo.
+- Script in tiếng Anh. Với `--lang vi`, báo cáo dịch các dòng cảnh báo của nó.
 - Mục mà script không đọc được sẽ ghi "Script bỏ qua" trong bảng công cụ.
 
 Bạn có thể viết script khác, miễn là theo đúng định dạng: dòng đầu có ngày giờ dạng `2026-12-24 03:49 UTC`,

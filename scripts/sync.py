@@ -1,9 +1,9 @@
-"""Đồng bộ một folder trên máy với GitHub: kéo commit mới về, rồi đẩy commit của bạn lên.
+"""Syncs a local folder with GitHub: pulls new commits, then pushes yours.
 
-    python scripts/sync.py                      # repo chứa file này
-    python scripts/sync.py C:\\dev\\du-an     # repo khác
+    python scripts/sync.py                      # the repo of this file
+    python scripts/sync.py C:\\dev\\my-app       # another repo
 
-Không tự commit, không ghi đè và không force push. Hai bên cùng có commit mới thì dừng lại.
+Never commits, overwrites or force pushes. Stops when both sides have new commits.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 class SyncError(Exception):
-    """Không đồng bộ được, chưa thay đổi gì thêm."""
+    """Could not sync, nothing else was changed."""
 
 
 def git(folder: Path, *args: str) -> str:
@@ -23,22 +23,22 @@ def git(folder: Path, *args: str) -> str:
         errors="replace", check=False,
     )  # fmt: skip
     if done.returncode:
-        raise SyncError(done.stderr.strip() or f"git {args[0]} lỗi")
+        raise SyncError(done.stderr.strip() or f"git {args[0]} failed")
     return done.stdout.strip()
 
 
 def sync(folder: Path) -> list[str]:
     if not folder.is_dir():
-        raise SyncError(f"Không thấy folder {folder}")
+        raise SyncError(f"There is no folder {folder}")
     try:
         git(folder, "rev-parse", "--git-dir")
     except FileNotFoundError as error:
-        raise SyncError("Máy chưa cài Git: https://git-scm.com/downloads") from error
+        raise SyncError("Git is not installed: https://git-scm.com/downloads") from error
     except SyncError as error:
-        raise SyncError(f"{folder} chưa phải repo Git, hãy git clone repo về trước.") from error
+        raise SyncError(f"{folder} is not a Git repo, clone the repo first.") from error
     branch = git(folder, "branch", "--show-current")
     if not branch:
-        raise SyncError("Không đứng ở nhánh nào. Hãy chạy: git switch main")
+        raise SyncError("Not on a branch. Run: git switch main")
 
     git(folder, "fetch", "--prune", "origin")
     done = []
@@ -48,29 +48,29 @@ def sync(folder: Path) -> list[str]:
         ahead, behind = map(int, counts.split())
         if ahead and behind:
             raise SyncError(
-                f"Nhánh {branch} có {ahead} commit mới trên máy và {behind} commit mới trên "
-                "GitHub. Hãy gộp hai bên trước: git pull --rebase"
+                f"Branch {branch} has {ahead} new local commits and {behind} new commits on "
+                "GitHub. Combine them first: git pull --rebase"
             )
         if behind:
             git(folder, "merge", "--ff-only", remote)
-            done.append(f"Đã kéo {behind} commit về nhánh {branch}.")
+            done.append(f"Pulled {behind} commits into {branch}.")
         if ahead:
             git(folder, "push", "origin", branch)
-            done.append(f"Đã đẩy {ahead} commit của nhánh {branch} lên GitHub.")
+            done.append(f"Pushed {ahead} commits of {branch} to GitHub.")
     elif git(folder, "config", "--default", "", "--get", f"branch.{branch}.merge"):
         raise SyncError(
-            f"Nhánh {branch} đã bị xóa trên GitHub, thường là vì đã merge. "
-            "Hãy chạy: git switch main, rồi chạy lại sync."
+            f"Branch {branch} was deleted on GitHub, usually because it was merged. "
+            "Run: git switch main, then sync again."
         )
     else:
         git(folder, "push", "--set-upstream", "origin", branch)
-        done.append(f"Đã đẩy nhánh mới {branch} lên GitHub.")
+        done.append(f"Pushed the new branch {branch} to GitHub.")
 
     if not done:
-        done.append(f"Nhánh {branch} đã giống GitHub.")
+        done.append(f"{branch} already matches GitHub.")
     if changes := git(folder, "status", "--porcelain"):
         count = len(changes.splitlines())
-        done.append(f"Còn {count} file chưa commit nên chưa được đẩy lên.")
+        done.append(f"{count} files are not committed, so they were not pushed.")
     return done
 
 

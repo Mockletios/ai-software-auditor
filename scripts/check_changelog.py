@@ -1,9 +1,9 @@
-"""Chặn thay đổi không ghi vào mục Changelog của module bị sửa.
+"""Blocks changes that are not recorded in the Changelog section of the changed module.
 
     python scripts/check_changelog.py --base origin/main
 
-Mỗi thư mục trong OWNERS có README riêng. Sửa file nào thì phải thêm một dòng vào README sở hữu
-file đó. File `.md` không cần ghi. Tiêu đề PR có "[no-changelog]" (biến PR_TITLE) thì bỏ qua.
+Each folder in OWNERS has its own README. A change to any file must add a line to the README that
+owns that file. `.md` files need no line. A PR title with "[no-changelog]" (PR_TITLE) skips this.
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADING = "## Changelog / Cập nhật"
-# Thư mục dài nhất khớp với đường dẫn là nơi sở hữu file. "" là gốc repo.
+HEADING = "## Changelog"
+# The longest folder that matches a path owns the file. "" is the root of the repo.
 OWNERS = (
     "src/auditor/adapters/",
     "src/auditor/live/",
@@ -38,10 +38,10 @@ def entries(text: str) -> set[str]:
 
 
 def problems(changed: dict[str, tuple[str, str]]) -> list[str]:
-    """`changed` là đường dẫn kèm nội dung README cũ và mới, để biết có dòng mới hay không."""
+    """`changed` maps a path to the old and new README, to see whether a line was added."""
     needed = {owner_of(path) for path in changed if not path.endswith(".md")}
     return [
-        f"{readme}: thêm một dòng vào mục '{HEADING}'"
+        f"{readme}: add a line to the '{HEADING}' section"
         for readme in sorted(needed)
         if readme not in changed or not entries(changed[readme][1]) - entries(changed[readme][0])
     ]
@@ -58,11 +58,11 @@ def _old(base: str, path: str) -> str:
     try:
         return _git("show", f"{base}:{path}")
     except subprocess.CalledProcessError:
-        return ""  # File mới
+        return ""  # New file
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Kiểm tra changelog của từng module")
+    parser = argparse.ArgumentParser(description="Check the changelog of each module")
     parser.add_argument("--base", required=True)
     base = _git("merge-base", parser.parse_args().base, "HEAD").strip()
     if "[no-changelog]" in os.environ.get("PR_TITLE", ""):
@@ -75,7 +75,7 @@ def main() -> int:
             new = file.read_text("utf-8") if is_readme and file.is_file() else ""
             changed[path] = (_old(base, path) if is_readme else "", new)
     found = problems(changed)
-    print("\n".join(found) or "Changelog đầy đủ")
+    print("\n".join(found) or "Changelogs are complete")
     return bool(found)
 
 

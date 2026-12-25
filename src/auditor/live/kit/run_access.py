@@ -1,4 +1,4 @@
-"""Gọi mọi route trong OpenAPI bằng khách vãng lai và người dùng thường."""
+"""Calls every OpenAPI route as a visitor and as an ordinary user."""
 
 import json
 import re
@@ -52,8 +52,8 @@ def main():
             call("anonymous", anonymous, method, path, url)
             if any(re.search(rule, path) for rule in access["admin"]):
                 call("user", user, method, path, url)
-    # Nếu phiên thử đã chết giữa chừng thì kết quả 401 ở trên không chứng minh được gì.
-    # Route này phải phân biệt được hai loại người gọi, nếu không nó cũng không chứng minh được gì.
+    # If the test session died on the way, the 401 answers above prove nothing.
+    # This route must tell the two callers apart, otherwise it proves nothing either.
     report["session_alive"] = (
         user.get(access["whoami"]).status_code == 200
         and anonymous.get(access["whoami"]).status_code != 200

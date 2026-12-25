@@ -1,4 +1,4 @@
-# Chạy trong image kiểm thử ứng dụng. playwright phải trùng phiên bản với image gốc.
+# Runs in the image that tests an app. playwright must match the version of the base image.
 httpx
 hypothesis
 playwright==1.66.1

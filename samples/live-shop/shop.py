@@ -1,4 +1,4 @@
-"""Cửa hàng mẫu có lỗi cài sẵn. FIXED=1 tắt hết lỗi. Không triển khai."""
+"""Sample shop with bugs built in. FIXED=1 turns them all off. Do not deploy."""
 
 import html
 import itertools
@@ -45,7 +45,7 @@ def openapi():
 def answer(path, query, user):
     if path == "/health":
         return 200, {"ok": True}
-    # LỖI: báo cáo không cần đăng nhập.
+    # BUG: the report needs no login.
     if path == "/reports" and not FIXED:
         return 200, {"revenue": 300}
     if not user:
@@ -55,11 +55,11 @@ def answer(path, query, user):
     if path == "/reports":
         return 200, {"revenue": 300}
     if path == "/admin/users":
-        # LỖI: không kiểm tra quyền admin.
+        # BUG: does not check for an admin.
         return (403, {}) if FIXED else (200, list(USERS.values()))
     if match := re.fullmatch(r"/orders/(\d{1,9})", path):
         order = ORDERS.get(int(match[1]))
-        # LỖI: không so chủ đơn hàng.
+        # BUG: does not check who owns the order.
         if not order or (FIXED and order["owner"] != user):
             return 404, {}
         return 200, order
@@ -69,7 +69,7 @@ def answer(path, query, user):
         amount = query.removeprefix("amount=")
         if FIXED and not re.fullmatch(r"[0-9]{1,9}", amount):
             return 422, {}
-        # LỖI: không kiểm tra dữ liệu vào.
+        # BUG: does not validate the input.
         return 200, {"tax": int(amount) // 10}
     return 404, {}
 
@@ -78,7 +78,7 @@ def change(method, path, user):
     if not user:
         return 401, {}
     if method == "PUT" and (match := re.fullmatch(r"/cart/(\d{1,9})", path)):
-        # LỖI: cứ 10 lần ghi thì mất một lần mà vẫn báo thành công.
+        # BUG: every tenth write is lost but still reported as successful.
         if FIXED or next(writes) % 10:
             CARTS[user] = int(match[1])
         return 200, {}
@@ -91,7 +91,7 @@ def change(method, path, user):
 
 
 def redeem(user):
-    """LỖI khi không có khóa: hai yêu cầu cùng lúc đều dùng được một mã."""
+    """BUG without the lock: two simultaneous requests can both use one code."""
     if COUPONS.get(user):
         return 409, {}
     time.sleep(0.05)
@@ -103,13 +103,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         if path == "/":
-            # LỖI: gọi hàm không tồn tại.
+            # BUG: calls a function that does not exist.
             return self.reply(
                 200, PAGE % ("" if FIXED else "<script>start()</script>"), "text/html"
             )
         if path == "/search":
             text = unquote_plus(query.removeprefix("q="))
-            # LỖI: đưa thẳng chữ người dùng gõ vào trang.
+            # BUG: puts the user's text straight into the page.
             return self.reply(200, PAGE % (html.escape(text) if FIXED else text), "text/html")
         user = self.user()
         try:
@@ -133,8 +133,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def user(self):
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
-        # Mỗi người dùng của bài thử tải có tài khoản riêng: token-tai1, token-tai2...
-        return USERS.get(token) or (token if re.fullmatch(r"token-tai\d+", token) else None)
+        # Each user of the load test has their own account: token-load1, token-load2...
+        return USERS.get(token) or (token if re.fullmatch(r"token-load\d+", token) else None)
 
     def reply(self, status, text, kind):
         raw = text.encode("utf-8", "replace")

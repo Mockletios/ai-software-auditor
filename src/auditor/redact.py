@@ -1,4 +1,4 @@
-"""Che secrets trước khi đoạn code vào báo cáo hoặc gửi cho AI."""
+"""Masks secrets before code goes into a report or to the AI."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from pathlib import Path
 
 from auditor.models import Finding
 
-MASK = "[ĐÃ CHE]"
+MASK = "[REDACTED]"
 MAX_LINE = 400
-# Lưới an toàn thứ hai, cho những giá trị Gitleaks không nhận ra.
+# A second safety net, for values that Gitleaks does not recognise.
 ASSIGNMENT = re.compile(
     r"""(?ix)
     ( [\w.-]* (?: passw(?:or)?d | passwd | pwd | secret | token | api[_-]?key | private[_-]?key
@@ -32,7 +32,7 @@ def redact_text(text: str) -> str:
 
 
 class Snippets:
-    """Đọc vài dòng quanh vị trí lỗi, che trọn mọi dòng Gitleaks báo có secrets."""
+    """Reads a few lines around a finding and hides every line where Gitleaks found a secret."""
 
     def __init__(self, root: Path, secrets: list[Finding]) -> None:
         self.root = root.resolve()

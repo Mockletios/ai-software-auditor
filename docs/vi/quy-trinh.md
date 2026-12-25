@@ -1,18 +1,20 @@
 # Quy trình hoạt động
 
+[English](../how-it-works.md) · **Tiếng Việt**
+
 ```
 source ─> 1 chép sạch ─> 2 nhận diện ─> 3 quét trong sandbox ─> 4 gộp ─> 5 hạ mức
                                                                               │
 báo cáo <─ 10 chấm điểm <─ 9 AI (nếu bật) <─ 8 đã xem xét <─ 7 máy chủ <─ 6 chạy thử (nếu có hồ sơ)
 ```
 
-Code của luồng này nằm trong [`pipeline.py`](../src/auditor/pipeline.py).
+Code của luồng này nằm trong [`pipeline.py`](../../src/auditor/pipeline.py).
 
 | Bước | Việc | File |
 | --- | --- | --- |
 | 1 | Chép source vào thư mục tạm. Không theo symlink, chặn đường dẫn thoát ra ngoài và ZIP nén quá mức. Bỏ `node_modules`, `venv` và tương tự. Bỏ các file và comment mà dự án dùng để tắt cảnh báo | `workspace.py` |
 | 2 | Đọc tên file và file khai báo để biết ngôn ngữ, framework, file lock, Dockerfile, nginx, systemd. Đọc nhánh, commit và số commit còn thiếu so với nhánh chính | `detect.py`, `git_state.py` |
-| 3 | Chạy từng công cụ trong container riêng, hai công cụ một lúc. Công cụ không áp dụng cho dự án thì ghi "Bỏ qua" | `sandbox.py`, `adapters/`, `systemd.py` |
+| 3 | Chạy từng công cụ trong container riêng, hai công cụ một lúc. Công cụ không áp dụng cho dự án thì ghi "Không áp dụng" | `sandbox.py`, `adapters/`, `systemd.py` |
 | 4 | Hai công cụ cùng báo một lỗi ở một chỗ thì gộp làm một | `merge.py` |
 | 5 | Hạ mức cảnh báo ít nguy hiểm theo ngữ cảnh, và ghi lý do | `triage.py`, `constant_sql.py` |
 | 6 | Dựng bản sao của ứng dụng, chạy bảy nhóm kiểm thử, xóa bản sao | `live/` |

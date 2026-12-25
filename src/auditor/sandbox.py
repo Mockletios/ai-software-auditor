@@ -1,4 +1,4 @@
-"""Chạy công cụ quét trong container bị khóa: không mạng, không secrets, source chỉ đọc."""
+"""Runs scanners in a locked container: no network, no secrets, read-only source."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from auditor.i18n import t
+
 IMAGE = "security-audit-tools:local"
 TRIVY_VOLUME = "security-audit-trivy"
 SOURCE_MOUNT = "/src"
@@ -18,7 +20,7 @@ MAX_OUTPUT_BYTES = 200 * 1024**2
 
 
 class SandboxError(Exception):
-    """Không khởi động được sandbox hoặc công cụ vượt giới hạn."""
+    """The sandbox did not start, or a tool exceeded its limits."""
 
 
 @dataclass(frozen=True)
@@ -45,9 +47,9 @@ def _docker(*args: str, timeout: int = 60) -> subprocess.CompletedProcess[str]:
             timeout=timeout, check=False,
         )  # fmt: skip
     except FileNotFoundError as error:
-        raise SandboxError("Chưa cài Docker.") from error
+        raise SandboxError(t("Docker is not installed.")) from error
     except subprocess.TimeoutExpired as error:
-        raise SandboxError("Docker không phản hồi.") from error
+        raise SandboxError(t("Docker does not respond.")) from error
 
 
 class Sandbox:
@@ -60,18 +62,18 @@ class Sandbox:
     def _pick_runtime(requested: str) -> str:
         info = _docker("info", "--format", "{{json .Runtimes}}")
         if info.returncode != 0:
-            raise SandboxError("Docker chưa chạy. Hãy mở Docker rồi thử lại.")
+            raise SandboxError(t("Docker is not running. Start Docker and try again."))
         available = json.loads(info.stdout or "{}") or {}
         if requested == "auto":
             return "runsc" if "runsc" in available else "runc"
         if requested not in available:
-            raise SandboxError(f"Docker chưa có runtime {requested}.")
+            raise SandboxError(t("Docker has no runtime {name}.", name=requested))
         return requested
 
     @staticmethod
     def check_ready() -> None:
         if _docker("image", "inspect", IMAGE).returncode != 0:
-            raise SandboxError("Chưa có image công cụ. Hãy chạy `auditor setup` trước.")
+            raise SandboxError(t("The tool image is missing. Run `auditor setup` first."))
 
     def command(self, name: str, args: list[str], workdir: str) -> list[str]:
         limits = self.limits
@@ -89,7 +91,7 @@ class Sandbox:
             "--cpus", limits.cpus,
             "--tmpfs", "/tmp:rw,nosuid,nodev,exec,size=1g",  # noqa: S108
             "--env", "HOME=/tmp",
-            # Git từ chối đọc repo của user khác nếu không khai báo.
+            # Git refuses to read a repository of another user unless this is set.
             "--env", "GIT_CONFIG_COUNT=1",
             "--env", "GIT_CONFIG_KEY_0=safe.directory",
             "--env", "GIT_CONFIG_VALUE_0=*",
@@ -126,9 +128,11 @@ class Sandbox:
             except subprocess.TimeoutExpired:
                 pass
             if time.monotonic() - started > self.limits.timeout:
-                raise SandboxError(f"Quá {self.limits.timeout} giây, đã dừng.")
+                raise SandboxError(
+                    t("Stopped after {seconds} seconds.", seconds=self.limits.timeout)
+                )
             if any(_size(file) > MAX_OUTPUT_BYTES for file in files):
-                raise SandboxError("Công cụ ghi ra quá nhiều dữ liệu, đã dừng.")
+                raise SandboxError(t("The tool wrote too much data and was stopped."))
 
 
 def _size(file) -> int:
@@ -141,7 +145,7 @@ def _read(file) -> str:
 
 
 def setup(docker_dir: Path, *, live: tuple[str, str] | None = None) -> None:
-    """Build image công cụ và tải dữ liệu CVE. Đây là bước duy nhất cần mạng."""
+    """Build the tool image and download CVE data. This is the only step that needs network."""
     commands = [["docker", "build", "--tag", IMAGE, str(docker_dir)], update_command()]
     if live:
         runner, scanner = live
@@ -151,13 +155,13 @@ def setup(docker_dir: Path, *, live: tuple[str, str] | None = None) -> None:
         try:
             code = subprocess.run(command, check=False).returncode
         except FileNotFoundError as error:
-            raise SandboxError("Chưa cài Docker.") from error
+            raise SandboxError(t("Docker is not installed.")) from error
         if code != 0:
-            raise SandboxError("Lệnh Docker bị lỗi, xem chi tiết phía trên.")
+            raise SandboxError(t("A Docker command failed, see the details above."))
 
 
 def update_command() -> list[str]:
-    # Container này có mạng nhưng không được mount source của dự án nào.
+    # This container has network access, but no project source is ever mounted into it.
     return [
         "docker", "run", "--rm", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--env", "HOME=/tmp",

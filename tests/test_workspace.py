@@ -26,20 +26,20 @@ def test_extracts_zip(tmp_path):
 @pytest.mark.parametrize("name", ["../evil.py", "a/../../evil.py", "/evil.py", "C:/evil", "..\\e"])
 def test_rejects_paths_that_escape(tmp_path, name):
     source = make_zip(tmp_path / "bad.zip", {name: "x"})
-    with pytest.raises(IntakeError, match="không an toàn"):
+    with pytest.raises(IntakeError, match="unsafe path"):
         prepare(source, tmp_path / "out")
 
 
 def test_stops_zip_bomb_by_real_size(tmp_path):
     source = make_zip(tmp_path / "bomb.zip", {"big": b"0" * 5_000_000})
     assert os.path.getsize(source) < 50_000
-    with pytest.raises(IntakeError, match="quá lớn"):
+    with pytest.raises(IntakeError, match="too large"):
         prepare(source, tmp_path / "out", max_bytes=1_000_000)
 
 
 def test_stops_too_many_files(tmp_path):
     source = make_zip(tmp_path / "many.zip", {f"{i}.py": "" for i in range(20)})
-    with pytest.raises(IntakeError, match="quá nhiều file"):
+    with pytest.raises(IntakeError, match="Too many files"):
         prepare(source, tmp_path / "out", max_files=10)
 
 
@@ -56,11 +56,11 @@ def test_skips_symlink_in_zip(tmp_path):
     assert "symlink" in notes[0]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows cần quyền riêng để tạo symlink")
+@pytest.mark.skipif(os.name == "nt", reason="Windows needs a special right to create symlinks")
 def test_directory_copy_does_not_follow_symlinks(tmp_path):
     secret = tmp_path / "outside"
     secret.mkdir()
-    (secret / "key").write_text("bí mật", encoding="utf-8")
+    (secret / "key").write_text("secret", encoding="utf-8")
     source = tmp_path / "project"
     source.mkdir()
     (source / "main.py").write_text("")
@@ -104,6 +104,6 @@ def test_comments_that_silence_scanners_do_not_work(tmp_path):
     ],
 )
 def test_rejects_other_urls_before_running_git(tmp_path, monkeypatch, url):
-    monkeypatch.setattr(workspace.subprocess, "run", lambda *a, **k: pytest.fail("đã gọi git"))
+    monkeypatch.setattr(workspace.subprocess, "run", lambda *a, **k: pytest.fail("git was called"))
     with pytest.raises(IntakeError):
         prepare(url, tmp_path / "out")

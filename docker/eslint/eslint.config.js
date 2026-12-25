@@ -1,11 +1,11 @@
-// Cấu hình riêng của auditor. Cấu hình ESLint của dự án được audit không bao giờ được nạp,
-// vì file cấu hình ESLint là code và sẽ được thực thi.
+// The auditor's own configuration. The audited project's ESLint configuration is never loaded,
+// because an ESLint configuration file is code that would run.
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 const rules = {
   ...js.configs.recommended.rules,
-  // Auditor không biết biến toàn cục của từng dự án nên rule này báo sai rất nhiều.
+  // The auditor does not know each project's globals, so this rule is mostly false alarms.
   "no-undef": "off",
   "no-eval": "error",
   "no-implied-eval": "error",

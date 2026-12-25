@@ -1,4 +1,4 @@
-"""Chạy cửa hàng mẫu trong Docker thật: phải tìm ra mọi lỗi cài sẵn và không báo sai."""
+"""Runs the sample shop in real Docker: finds every planted bug, with no false alarms."""
 
 import shutil
 import subprocess
@@ -80,7 +80,7 @@ def test_copy_has_no_internet(source):
 
 def test_broken_app_is_reported_as_not_checked(source):
     shop = profile.load(SHOP / "profile")
-    shop.app.command = ["python", "-c", "raise SystemExit('hỏng')"]
+    shop.app.command = ["python", "-c", "raise SystemExit('broken')"]
     result = checks.run(source, shop, runtime="runc", progress=print)
     assert {run.state for run in result.runs} == {RunState.FAILED}
     assert len(result.runs) == len(checks.CHECKS)

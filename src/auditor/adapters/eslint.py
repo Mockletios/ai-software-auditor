@@ -17,7 +17,7 @@ class Eslint(Adapter):
             "--config", "/opt/eslint/eslint.config.js",
             "--no-error-on-unmatched-pattern", "--format", "json", ".",
         ]  # fmt: skip
-        # Mã 1 nghĩa là có lỗi trong code, không phải ESLint hỏng.
+        # Code 1 means the code has problems, not that ESLint failed.
         return [Command(args, workdir="/src", ok_codes=(0, 1))]
 
     def parse(self, output) -> list[Finding]:
@@ -25,7 +25,7 @@ class Eslint(Adapter):
         for file in load_json(output):
             for item in file["messages"]:
                 rule = item.get("ruleId") or ("syntax-error" if item.get("fatal") else None)
-                if not rule:  # Thông báo về chính ESLint, không phải lỗi trong code
+                if not rule:  # A message about ESLint itself, not about the code
                     continue
                 is_security = rule in SECURITY_RULES
                 serious = is_security or rule == "syntax-error"

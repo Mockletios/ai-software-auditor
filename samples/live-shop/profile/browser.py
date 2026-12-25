@@ -1,10 +1,10 @@
-"""Trang chủ của cửa hàng mẫu."""
+"""Home page of the sample shop."""
 
 from audit_browser import browser_page
 from audit_kit import expect, rule
 
 
-@rule("Trang chủ không có lỗi JavaScript", severity="medium")
+@rule("The home page has no JavaScript errors", severity="medium")
 def home_page_works():
     with browser_page() as page:
         page.goto("/")

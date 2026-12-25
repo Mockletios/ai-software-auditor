@@ -1,4 +1,4 @@
-"""Hồ sơ chạy thử và cách đổi kết quả thành cảnh báo, không cần Docker."""
+"""Profiles, and turning results into findings, without Docker."""
 
 from pathlib import Path
 
@@ -15,7 +15,7 @@ Traceback (most recent call last):
   File "/src/app/orders.py", line 42, in read
     return int(text)
   File "/usr/lib/python3/json.py", line 9, in loads
-ValueError: khach@example.com không hợp lệ
+ValueError: guest@example.com is invalid
 Traceback (most recent call last):
   File "/usr/lib/python3/site-packages/web.py", line 5, in run
 KeyError: 'x'
@@ -76,7 +76,7 @@ def coverage(**states):
 
 
 def test_live_checks_count_only_when_they_finished():
-    login = "Đăng nhập và phân quyền khi ứng dụng chạy"
+    login = "Login and access control in the running app"
     assert "--profile" in coverage()[login].note
     done, failed = RunState.DONE, RunState.FAILED
     rest = {checks.BROWSER: done, checks.FUZZ: done}
@@ -111,13 +111,14 @@ def test_load_result_is_judged_by_the_profile(changes, rule):
 
 def test_zap_notes_are_not_findings_and_queries_are_dropped():
     alert = {
-        "alertRef": "1", "name": "XSS", "desc": "<p>Lỗi &amp; hỏng</p>", "solution": "<p>Sửa</p>",
+        "alertRef": "1", "name": "XSS", "desc": "<p>Bad &amp; broken</p>",
+        "solution": "<p>Fix it</p>",
         "cweid": "79", "riskcode": "3",
         "instances": [{"method": "GET", "uri": "http://app:1/a?token=abc"}],
     }  # fmt: skip
     (finding,) = checks.zap_findings([alert, alert | {"riskcode": "0"}], "http://app:1")
     assert (finding.severity, finding.cwe) == (Severity.HIGH, ["CWE-79"])
-    assert finding.message == "Lỗi & hỏng Thấy ở: GET /a."
+    assert finding.message == "Bad & broken Seen at: GET /a."
 
 
 def test_load_has_a_ceiling():

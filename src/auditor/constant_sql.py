@@ -1,8 +1,8 @@
-"""Kiểm tra câu SQL ghép chuỗi trong Python có chỉ ghép từ hằng số trong code hay không.
+"""Checks whether SQL built from strings in Python uses only constants from the code.
 
-Công cụ quét báo SQL injection cho mọi câu SQL ghép chuỗi, kể cả khi phần ghép vào là hằng số và dữ
-liệu người dùng đã đi qua tham số `%s`. Module này chỉ đọc cây cú pháp, không chạy code. Gặp thứ
-không chắc chắn thì trả lời "không", để cảnh báo giữ nguyên mức cũ.
+Scanners report SQL injection for every SQL string that is put together, even when the parts are
+constants and user data goes through `%s` parameters. This module only reads the syntax tree and
+runs nothing. When it is not certain it answers "no", so the finding keeps its severity.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 EXECUTE = {"execute", "executemany"}
-# Phương thức chỉ cho ra dữ liệu lấy từ chính đối tượng gọi nó.
+# Methods that only return data taken from the object they are called on.
 KEEPS_CONSTANT = {"strip", "lower", "upper", "items", "keys", "values"}
 MUTATORS = {"append", "extend", "insert"}
 MAX_DEPTH = 40
@@ -28,7 +28,7 @@ class _Module:
         }
 
     def scope_of(self, node: ast.AST) -> Scope:
-        """Hàm hoặc module chứa node."""
+        """The function or module that contains the node."""
         while node in self.parents:
             node = self.parents[node]
             if isinstance(node, Scope | ast.Lambda | ast.ClassDef):
@@ -45,7 +45,7 @@ class ConstantSql:
         self.modules: dict[Path, _Module | None] = {}
 
     def check(self, path: str, line: int, end_line: int) -> bool:
-        """Đúng khi mọi câu SQL ở các dòng này chỉ ghép từ hằng số."""
+        """True when every SQL statement on these lines is built only from constants."""
         module = self._load(self.root / path)
         if module is None:
             return False
@@ -65,7 +65,7 @@ class ConstantSql:
         ]
         if any(not call.args for call in calls):
             return False
-        # Không có lệnh chạy SQL ở đây thì xét chính biểu thức ghép chuỗi mà công cụ chỉ ra.
+        # Without an execute call here, check the string expression that the tool pointed at.
         queries = [call.args[0] for call in calls] or [
             node
             for node in nearby
@@ -112,7 +112,7 @@ class ConstantSql:
             case ast.Dict(keys=keys, values=values):
                 return check(*keys, *values)
             case ast.Subscript(value=value):
-                # Chọn một phần tử trong tập hằng số thì kết quả vẫn là hằng số.
+                # An element picked from a set of constants is still a constant.
                 return check(value)
             case ast.Call():
                 return self._call(node, module, seen)
@@ -151,7 +151,7 @@ class ConstantSql:
         if isinstance(scope, Function) and self._binds(module, scope, node.id):
             return self._variable(node.id, scope, module, seen)
         if isinstance(scope, Function) and module.scope_of(scope) is not module.tree:
-            # Hàm lồng trong hàm hoặc trong lớp: chỉ chấp nhận khi hàm ngoài không có tên này.
+            # Function nested in a function or class: accepted if the outer one has no such name.
             outer = module.scope_of(scope)
             while outer is not module.tree:
                 if not isinstance(outer, ast.ClassDef) and (
@@ -174,10 +174,10 @@ class ConstantSql:
         )
 
     def _variable(self, name: str, scope: Scope, module: _Module, seen: frozenset) -> bool:
-        """Mọi chỗ gán hay sửa biến đều phải dùng hằng số."""
+        """Every assignment and change of the variable must use constants."""
         key = (module.path, scope, name)
         if key in seen:
-            return True  # Biến tham chiếu chính nó: các chỗ gán khác đã được kiểm tra.
+            return True  # The variable refers to itself: its other assignments are checked already.
         if len(seen) > MAX_DEPTH:
             return False
         seen = seen | {key}
@@ -219,7 +219,7 @@ class ConstantSql:
     def _safe_in_inner_functions(
         self, name: str, scope: Scope, module: _Module, seen: frozenset
     ) -> bool:
-        """Hàm nằm bên trong vẫn có thể thêm dữ liệu lạ vào danh sách khai báo ở ngoài."""
+        """An inner function can still add outside data to a list declared further out."""
         for item in ast.walk(scope):
             if not isinstance(item, ast.Name) or item.id != name:
                 continue
@@ -258,7 +258,7 @@ class ConstantSql:
         return False
 
     def _harmless_use(self, use: ast.Name, scope: Scope, module: _Module, seen: frozenset) -> bool:
-        """Chỗ đọc biến không được đưa dữ liệu lạ vào nó, ví dụ `clauses.append(ten_nhap)`."""
+        """A use must not put outside data into the variable, such as `clauses.append(name)`."""
         parent = module.parents[use]
         if isinstance(parent, ast.Attribute):
             call = module.parents[parent]
@@ -274,7 +274,7 @@ class ConstantSql:
             )
         if not self._is_list(use.id, scope, module):
             return True
-        # Danh sách bị đưa sang chỗ khác thì có thể bị sửa ở đó.
+        # A list that is passed on can be changed there.
         if isinstance(parent, ast.Call):
             return (
                 isinstance(parent.func, ast.Attribute) and parent.func.attr in {"join", "append"}
@@ -287,7 +287,7 @@ class ConstantSql:
 
     @staticmethod
     def _is_list(name: str, scope: ast.AST, module: _Module) -> bool:
-        """Biến có thể là danh sách hay từ điển, tức là thứ sửa được tại chỗ."""
+        """The variable may be a list or a dict, which can be changed in place."""
         for item in ast.walk(scope):
             if isinstance(item, ast.Name) and item.id == name and isinstance(item.ctx, ast.Store):
                 parent = module.parents[item]
@@ -298,7 +298,7 @@ class ConstantSql:
 
 
 def _names_otherwise(node: ast.AST, name: str) -> bool:
-    """Tên được đặt bằng `except ... as`, `match`, `def` hoặc `class`, không qua phép gán."""
+    """The name is bound by `except ... as`, `match`, `def` or `class`, not by an assignment."""
     return name in (getattr(node, "name", None), getattr(node, "rest", None)) and not isinstance(
         node, ast.alias
     )

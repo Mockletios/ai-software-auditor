@@ -1,4 +1,4 @@
-"""Mỗi module phải có README và changelog, và thay đổi phải được ghi lại."""
+"""Every module needs a README and a changelog, and changes must be recorded."""
 
 import importlib.util
 from pathlib import Path
@@ -22,6 +22,6 @@ def test_a_change_needs_a_new_line_in_its_own_readme():
     code = {"src/auditor/adapters/x.py": ("", "")}
     readme = "src/auditor/adapters/README.md"
     assert changelog.problems(code | {readme: (old, new)}) == []
-    assert changelog.problems(code | {readme: (old, old + "sửa chữ")})
+    assert changelog.problems(code | {readme: (old, old + "new words")})
     assert changelog.problems(code | {"src/auditor/README.md": (old, new)})
     assert changelog.problems({"CLAUDE.md": ("", "")}) == []

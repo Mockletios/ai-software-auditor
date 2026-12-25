@@ -1,4 +1,4 @@
-"""File systemd và kết quả kiểm tra máy chủ."""
+"""systemd files and the output of the server check."""
 
 from datetime import timedelta
 
@@ -8,7 +8,7 @@ from auditor import server_report, systemd
 from auditor.models import Project, RunState, Severity
 
 UNIT = """[Unit]
-Description=Gửi email
+Description=Send emails
 [Service]
 # User=root
 {user}
@@ -76,7 +76,7 @@ def test_old_server_report_is_not_counted_as_checked():
 
 
 @pytest.mark.parametrize(
-    "text", [REPORT[:150], REPORT.replace("[WARN] X11Forwarding yes\n", ""), "không phải báo cáo"]
+    "text", [REPORT[:150], REPORT.replace("[WARN] X11Forwarding yes\n", ""), "not a report"]
 )
 def test_incomplete_server_report_is_refused(text):
     with pytest.raises(server_report.ServerReportError):

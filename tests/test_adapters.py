@@ -1,4 +1,4 @@
-"""Đọc kết quả của công cụ, gồm những trường hợp từng gây báo sai khi chạy trên dự án thật."""
+"""Reading the output of the tools, with cases that once caused false alarms on real projects."""
 
 import json
 
@@ -15,7 +15,7 @@ from auditor.sandbox import Output
 
 def output(data) -> Output:
     text = data if isinstance(data, str) else json.dumps(data)
-    return Output(code=0, stdout=text, stderr="chi tiết", seconds=0)
+    return Output(code=0, stdout=text, stderr="details", seconds=0)
 
 
 def semgrep_item(category, **metadata):
@@ -78,7 +78,7 @@ def test_gitleaks_reports_a_key_once_when_it_is_also_in_history():
 
 
 def test_broken_output_is_an_error_not_a_clean_result():
-    with pytest.raises(ToolError, match="chi tiết"):
+    with pytest.raises(ToolError, match="details"):
         Trivy().parse(output("oops"))
 
 

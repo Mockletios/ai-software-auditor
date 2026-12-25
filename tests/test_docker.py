@@ -1,4 +1,4 @@
-"""Kiểm tra với Docker thật: sandbox có khóa chặt không, và có tìm ra đủ lỗi cài sẵn không."""
+"""With real Docker: is the sandbox locked down, and is every planted bug found."""
 
 import json
 import subprocess
@@ -23,7 +23,7 @@ def result(tmp_path_factory):
 
 @pytest.fixture
 def sandbox(tmp_path):
-    (tmp_path / "hello.txt").write_text("xin chào", encoding="utf-8")
+    (tmp_path / "hello.txt").write_text("naïve café", encoding="utf-8")
     tmp_path.chmod(0o755)
     return Sandbox(tmp_path)
 
@@ -60,7 +60,7 @@ def python(sandbox: Sandbox, code: str):
 
 
 def test_source_is_readable_but_not_writable(sandbox):
-    assert "xin chào" in python(sandbox, "print(open('/src/hello.txt').read())").stdout
+    assert "naïve café" in python(sandbox, "print(open('/src/hello.txt').read())").stdout
     output = python(sandbox, "open('/src/new.txt', 'w')")
     assert output.code != 0 and "Read-only" in output.stderr
 
@@ -93,7 +93,7 @@ def test_host_files_are_not_visible(sandbox, tmp_path):
 
 def test_timeout_stops_the_container(tmp_path):
     sandbox = Sandbox(tmp_path, limits=Limits(timeout=2))
-    with pytest.raises(SandboxError, match="Quá 2 giây"):
+    with pytest.raises(SandboxError, match="Stopped after 2 seconds"):
         python(sandbox, "import time; time.sleep(60)")
 
 
@@ -109,7 +109,7 @@ def test_trivy_ignores_comments_that_silence_it(tmp_path):
 
 
 def server_check(setup: str) -> dict[str, str]:
-    """Chạy script kiểm tra máy chủ bằng root trong container, trả về kết quả của từng dòng."""
+    """Run the server check script as root in a container and return the result of each line."""
     script = Path(__file__).parents[1] / "scripts" / "server_check.sh"
     done = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "--user", "0",
@@ -126,13 +126,13 @@ def test_server_check_finds_problems_and_passes_a_clean_machine():
         "echo KEY=bi-mat > /opt/app/.env; chmod 644 /opt/app/.env; "
         "touch /opt/app/log; chmod 666 /opt/app/log"
     )
-    assert bad["Có tài khoản khác root mang UID 0: x"] == "FAIL"
-    assert bad["Có tài khoản không đặt mật khẩu: x"] == "FAIL"
-    assert bad["Mọi tài khoản trên máy đọc được file bí mật: /opt/app/.env"] == "FAIL"
-    assert bad["Mọi tài khoản trên máy sửa được: /opt/app/log"] == "WARN"
+    assert bad["Accounts other than root have UID 0: x"] == "FAIL"
+    assert bad["Accounts without a password: x"] == "FAIL"
+    assert bad["Every account can read these secret files: /opt/app/.env"] == "FAIL"
+    assert bad["Every account can change: /opt/app/log"] == "WARN"
     assert "bi-mat" not in str(bad)
 
     good = server_check("echo KEY=bi-mat > /opt/app/.env; chmod 600 /opt/app/.env")
-    assert good["Chỉ root có UID 0"] == "OK"
-    assert good["File .env và khóa trong /opt/app không mở cho mọi tài khoản"] == "OK"
-    assert not any("sửa được: " in text for text in good)
+    assert good["Only root has UID 0"] == "OK"
+    assert good[".env files and keys in /opt/app are not open to every account"] == "OK"
+    assert not any("can change: " in text for text in good)

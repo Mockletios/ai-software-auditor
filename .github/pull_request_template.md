@@ -1,9 +1,9 @@
-## Làm gì, vì sao
+## What and why
 
-## Cách kiểm tra
+## How it was tested
 
 ## Checklist
 
-- [ ] Có test cho thay đổi này
-- [ ] Đã thêm dòng changelog vào README của module bị sửa
-- [ ] Không có source, báo cáo hay khóa của dự án thật
+- [ ] This change has a test
+- [ ] The README of each changed module has a new changelog line
+- [ ] No source, report or key of a real project

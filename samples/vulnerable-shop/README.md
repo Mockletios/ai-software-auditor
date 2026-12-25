@@ -1,5 +1,5 @@
 # vulnerable-shop
 
-Ứng dụng mẫu có **lỗi cài sẵn**, chỉ dùng để kiểm tra auditor. Không chạy và không triển khai.
-Danh sách lỗi phải tìm ra nằm trong `tests/expected_findings.json`. Khóa giả được `tests/sample.py`
-thêm vào lúc test, nên trong repo không có chuỗi nào giống secrets thật.
+A sample app with **bugs built in**, only for testing the auditor. Do not run or deploy it. The bugs that must be
+found are listed in `tests/expected_findings.json`. `tests/sample.py` adds fake keys when the tests run, so the
+repo has no string that looks like a real secret.

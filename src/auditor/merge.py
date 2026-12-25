@@ -1,4 +1,4 @@
-"""Gộp lỗi trùng giữa các công cụ và tạo mã nhận dạng ổn định cho từng lỗi."""
+"""Merges duplicates between tools and gives each finding a stable id."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import hashlib
 import re
 from collections import Counter
 
+from auditor.i18n import t
 from auditor.models import Finding, Group
+from auditor.redact import MASK
 
 
 def merge(findings: list[Finding]) -> list[Finding]:
@@ -31,7 +33,7 @@ def merge(findings: list[Finding]) -> list[Finding]:
 
 
 def in_order(findings: list[Finding]) -> list[Finding]:
-    """Lỗi nặng trước, sau đó theo file và dòng."""
+    """Most severe first, then by file and line."""
     return sorted(findings, key=_order)
 
 
@@ -43,13 +45,13 @@ def _same_problem(left: Finding, right: Finding) -> bool:
     if left.rule == right.rule:
         return True
     if left.group is Group.SECURITY:
-        # Công cụ không ghi CWE thì coi cùng dòng, cùng nhóm bảo mật là một lỗi.
+        # If a tool gives no CWE, two security findings on one line count as the same problem.
         return not left.cwe or not right.cwe or bool(set(left.cwe) & set(right.cwe))
     return False
 
 
 def _inside(finding: Finding, other: Finding) -> bool:
-    """Công cụ khác báo cùng loại lỗi ở một dòng nằm trong đoạn code đã có cảnh báo."""
+    """Another tool reports the same kind of problem inside code that already has a finding."""
     return (
         other.line <= finding.line <= other.end_line
         and finding.group is other.group
@@ -65,11 +67,11 @@ def _absorb(kept: Finding, extra: Finding) -> None:
     kept.fix = kept.fix or extra.fix
     kept.reference = kept.reference or extra.reference
     if extra.rule != kept.rule and extra.rule not in kept.message:
-        kept.message += f" (Trùng với {extra.rule}.)"
+        kept.message += " " + t("(Same as {rule}.)", rule=extra.rule)
 
 
 def add_fingerprints(findings: list[Finding]) -> None:
-    """Mã không phụ thuộc số dòng, để lần audit sau vẫn nhận ra cùng một lỗi khi code dịch chỗ."""
+    """The id does not depend on the line number, so it stays the same when code moves."""
     seen: Counter[str] = Counter()
     for finding in findings:
         code = next(
@@ -80,6 +82,8 @@ def add_fingerprints(findings: list[Finding]) -> None:
             ),
             "",
         )
+        # Ids made by version 0.7.0 used this mask, and reviewed lists refer to those ids.
+        code = code.replace(MASK, "[\u0110\u00c3 CHE]")
         base = "\0".join((finding.rule, finding.path, " ".join(code.split())))
         seen[base] += 1
         digest = hashlib.sha256(f"{base}\0{seen[base]}".encode()).hexdigest()

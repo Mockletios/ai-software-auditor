@@ -1,7 +1,8 @@
-"""Trình duyệt thật cho file browser.py trong hồ sơ. Chạy trong container kiểm thử.
+"""A real browser for browser.py in the profile. Runs in the test container.
 
-Ứng dụng được mở qua HTTPS ở đúng tên miền của hồ sơ, để cookie Secure và CSP hoạt động như thật.
-Bản sao không ra được Internet nên lời gọi tới trang ngoài bị chặn và không tính là lỗi.
+The app is opened over HTTPS on the domain of the profile, so Secure cookies and CSP work as in
+production. The copy has no Internet, so calls to other sites are blocked and do not count as
+errors.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ SKIP = {"connection", "transfer-encoding", "content-length", "keep-alive", "serv
 
 
 class _Proxy(BaseHTTPRequestHandler):
-    """Đóng vai nginx: nhận HTTPS rồi chuyển vào ứng dụng."""
+    """Plays the role of nginx: takes HTTPS and forwards it to the app."""
 
     protocol_version = "HTTP/1.1"
 
@@ -75,11 +76,11 @@ _port = None
 
 @contextmanager
 def browser_page(**options):
-    """Mở một trang. `page.problems` ghi lỗi JavaScript và lỗi 5xx xảy ra trong lúc dùng."""
+    """Open a page. `page.problems` collects JavaScript errors and 5xx responses along the way."""
     global _port
     _port = _port or start_https()
     with sync_playwright() as playwright:
-        # Container đã khóa quyền nên Chromium không dựng được sandbox riêng của nó.
+        # The container has no privileges, so Chromium cannot set up a sandbox of its own.
         browser = playwright.chromium.launch(
             chromium_sandbox=False, args=[f"--host-resolver-rules=MAP {HOST}:443 127.0.0.1:{_port}"]
         )
@@ -91,12 +92,12 @@ def browser_page(**options):
         page = context.new_page()
         page.set_default_timeout(15000)
         page.problems = []
-        page.on("pageerror", lambda error: page.problems.append(f"Lỗi JavaScript: {error}"))
+        page.on("pageerror", lambda error: page.problems.append(f"JavaScript error: {error}"))
 
         def note_failure(answer):
             if answer.status >= 500:
                 route = f"{answer.request.method} {urlsplit(answer.url).path}"
-                page.problems.append(f"{route} trả về {answer.status}")
+                page.problems.append(f"{route} returned {answer.status}")
 
         page.on("response", note_failure)
         try:

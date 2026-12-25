@@ -1,15 +1,17 @@
-"""Dòng lệnh của auditor."""
+"""Command line of the auditor."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from auditor import __version__, ai, pipeline, report, reviews, sandbox, server_report
+from auditor import __version__, ai, i18n, pipeline, report, reviews, sandbox, server_report
+from auditor.i18n import t
 from auditor.live import environment, profile
 from auditor.models import AuditResult, Gate
 from auditor.sarif import to_sarif
@@ -19,14 +21,16 @@ DOCKER_DIR = Path(__file__).parents[2] / "docker"
 
 
 def main(argv: list[str] | None = None) -> int:
-    # Windows mặc định không in được tiếng Việt khi chuyển hướng đầu ra.
+    # Windows cannot print Vietnamese to a redirected output by default.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parser().parse_args(argv)
     try:
+        i18n.use(args.lang)
         return args.run(args)
     except (
+        i18n.LanguageError,
         IntakeError,
         sandbox.SandboxError,
         ai.AiError,
@@ -34,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         profile.ProfileError,
         server_report.ServerReportError,
     ) as error:
-        print(f"Lỗi: {error}", file=sys.stderr)
+        print(t("Error: {error}", error=error), file=sys.stderr)
         return 2
 
 
@@ -43,63 +47,74 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(required=True)
 
-    setup = commands.add_parser("setup", help="build image công cụ và tải dữ liệu CVE")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--lang",
+        choices=i18n.LANGUAGES,
+        default=os.environ.get("AUDITOR_LANG") or i18n.DEFAULT,
+        help="language of reports and messages, default: AUDITOR_LANG or en",
+    )
+
+    def command(name: str, text: str) -> argparse.ArgumentParser:
+        return commands.add_parser(name, help=text, parents=[common])
+
+    setup = command("setup", "build the tool image and download CVE data")
     setup.add_argument(
-        "--live", action="store_true", help="thêm image kiểm thử ứng dụng đang chạy, khoảng 8 GB"
+        "--live", action="store_true", help="also build the images that test a running app, ~8 GB"
     )
     setup.set_defaults(run=_setup)
 
-    update = commands.add_parser("update", help="tải dữ liệu CVE mới nhất")
+    update = command("update", "download the latest CVE data")
     update.set_defaults(run=_update)
 
-    scan = commands.add_parser("scan", help="audit một thư mục, file ZIP hoặc repo GitHub")
-    scan.add_argument("source", help="thư mục, file .zip hoặc https://github.com/...")
+    scan = command("scan", "audit a folder, a ZIP file or a GitHub repository")
+    scan.add_argument("source", help="folder, .zip file or https://github.com/...")
     scan.add_argument("-o", "--output", type=Path, default=Path("audit-results"))
     scan.add_argument("--runtime", choices=["auto", "runsc", "runc"], default="auto")
     scan.add_argument(
         "--ai",
         action="store_true",
-        help="gửi các đoạn code quanh cảnh báo, đã che secrets, cho Claude xác minh",
+        help="send the code around each finding, with secrets masked, to Claude for review",
     )
     scan.add_argument("--ai-model", default=ai.MODEL)
     scan.add_argument("--ai-max-tokens", type=int, default=200_000)
     scan.add_argument(
-        "--reviewed", type=Path, help="danh sách cảnh báo đã xem xét, ví dụ reviewed/du-an.json"
+        "--reviewed", type=Path, help="list of reviewed findings, such as reviewed/my-app.json"
     )
     scan.add_argument(
         "--profile",
         type=Path,
-        help="chạy thử ứng dụng trong bản sao riêng theo hồ sơ này, ví dụ profiles/du-an",
+        help="run the app in an isolated copy described by this profile, such as profiles/my-app",
     )
     scan.add_argument(
         "--server-report",
         type=Path,
-        help="file kết quả của scripts/server_check.sh, tự chạy trên máy chủ",
+        help="output of scripts/server_check.sh, which you run on the server yourself",
     )
     scan.set_defaults(run=_scan)
 
-    review = commands.add_parser("review", help="ghi đánh giá một số cảnh báo, chờ xác nhận")
-    review.add_argument("findings", type=Path, help="file findings.json của một lần quét")
-    review.add_argument("list", type=Path, help="danh sách cần ghi, chưa có thì được tạo")
-    review.add_argument("fingerprints", nargs="+", metavar="mã", help="mã cảnh báo trong báo cáo")
-    review.add_argument("--reason", required=True, help="vì sao không cần sửa")
-    review.add_argument("--by", required=True, help="tên người đánh giá")
+    review = command("review", "record a judgement on findings, to be confirmed")
+    review.add_argument("findings", type=Path, help="findings.json of a scan")
+    review.add_argument("list", type=Path, help="list to write, created if it does not exist")
+    review.add_argument("fingerprints", nargs="+", metavar="id", help="finding ids in the report")
+    review.add_argument("--reason", required=True, help="why it does not need a fix")
+    review.add_argument("--by", required=True, help="name of the reviewer")
     review.set_defaults(run=_review)
 
-    confirm = commands.add_parser("confirm", help="người có trách nhiệm xác nhận các đánh giá")
+    confirm = command("confirm", "the person in charge confirms the judgements")
     confirm.add_argument("list", type=Path)
-    confirm.add_argument("fingerprints", nargs="*", metavar="mã", help="bỏ trống là tất cả")
-    confirm.add_argument("--by", required=True, help="tên người xác nhận")
+    confirm.add_argument("fingerprints", nargs="*", metavar="id", help="leave empty for all")
+    confirm.add_argument("--by", required=True, help="name of the person who confirms")
     confirm.set_defaults(run=_confirm)
     return parser
 
 
 def _setup(args: argparse.Namespace) -> int:
     if not DOCKER_DIR.is_dir():
-        raise sandbox.SandboxError("Không thấy thư mục docker. Hãy cài bằng `pip install -e .`")
+        raise sandbox.SandboxError(t("No docker folder. Install with `pip install -e .`"))
     images = (environment.IMAGE, environment.ZAP_IMAGE) if args.live else None
     sandbox.setup(DOCKER_DIR, live=images)
-    print("Đã sẵn sàng.")
+    print(t("Ready."))
     return 0
 
 
@@ -110,7 +125,7 @@ def _update(_args: argparse.Namespace) -> int:
 
 def _scan(args: argparse.Namespace) -> int:
     if args.ai and args.ai_max_tokens < 1:
-        raise ai.AiError("--ai-max-tokens phải lớn hơn 0.")
+        raise ai.AiError(t("--ai-max-tokens must be greater than 0."))
     provider = ai.ClaudeProvider(args.ai_model) if args.ai else None
     reviewed = reviews.load(args.reviewed) if args.reviewed else None
     server = server_report.load(args.server_report) if args.server_report else None
@@ -132,8 +147,8 @@ def _scan(args: argparse.Namespace) -> int:
     (folder / "findings.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
     sarif = json.dumps(to_sarif(result), ensure_ascii=False, indent=2)
     (folder / "findings.sarif").write_text(sarif, encoding="utf-8")
-    print(f"{report.GATE_LABEL[result.gate]}. {' '.join(result.gate_reasons)}")
-    print(f"Báo cáo: {folder / 'report.html'}")
+    print(f"{t(report.GATE_LABEL[result.gate])}. {' '.join(result.gate_reasons)}")
+    print(t("Report: {path}", path=folder / "report.html"))
     return 1 if result.gate is Gate.BLOCKED else 0
 
 
@@ -142,12 +157,19 @@ def _review(args: argparse.Namespace) -> int:
         text = args.findings.read_text(encoding="utf-8")
         result = AuditResult.model_validate_json(text)
     except (OSError, ValueError) as error:
-        raise reviews.ReviewError(f"Không đọc được {args.findings}: {error}") from error
+        message = t("Cannot read {path}: {error}", path=args.findings, error=error)
+        raise reviews.ReviewError(message) from error
     exists = args.list.exists()
     entries = reviews.load(args.list) if exists else reviews.ReviewList(project=result.project.name)
     reviews.add(entries, result, args.fingerprints, reason=args.reason, by=args.by)
     reviews.save(args.list, entries)
-    print(f"Đã ghi {len(args.fingerprints)} đánh giá vào {args.list}, đang chờ xác nhận.")
+    print(
+        t(
+            "Wrote {count} judgements to {path}, waiting for confirmation.",
+            count=len(args.fingerprints),
+            path=args.list,
+        )
+    )
     return 0
 
 
@@ -155,7 +177,14 @@ def _confirm(args: argparse.Namespace) -> int:
     entries = reviews.load(args.list)
     count = reviews.confirm(entries, args.fingerprints, by=args.by)
     reviews.save(args.list, entries)
-    print(f"{args.by} đã xác nhận {count} đánh giá trong {args.list}.")
+    print(
+        t(
+            "{name} confirmed {count} judgements in {path}.",
+            name=args.by,
+            count=count,
+            path=args.list,
+        )
+    )
     return 0
 
 

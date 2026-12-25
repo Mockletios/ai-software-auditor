@@ -1,9 +1,11 @@
-"""Xuất báo cáo HTML một file, mở được khi không có mạng."""
+"""Exports the report as one HTML file that opens without network."""
 
 from __future__ import annotations
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
+from auditor import i18n
+from auditor.i18n import mark
 from auditor.models import (
     AuditResult,
     Finding,
@@ -16,31 +18,31 @@ from auditor.models import (
 )
 
 GATE_LABEL = {
-    Gate.BLOCKED: "Chưa được release",
-    Gate.NEEDS_REVIEW: "Cần người xem trước khi release",
-    Gate.NO_BLOCKER: "Không thấy lỗi chặn release",
+    Gate.BLOCKED: mark("Do not release"),
+    Gate.NEEDS_REVIEW: mark("Needs review before release"),
+    Gate.NO_BLOCKER: mark("Nothing found that blocks the release"),
 }
 GROUP_LABEL = {
-    Group.QUALITY: "Chất lượng code",
-    Group.SECURITY: "Bảo mật",
-    Group.WORKFLOW: "Nghiệp vụ và workflow",
-    Group.PERFORMANCE: "Hiệu năng và chịu tải",
-    Group.INFRASTRUCTURE: "Hạ tầng và triển khai",
+    Group.QUALITY: mark("Code quality"),
+    Group.SECURITY: mark("Security"),
+    Group.WORKFLOW: mark("Business rules and workflows"),
+    Group.PERFORMANCE: mark("Performance and load"),
+    Group.INFRASTRUCTURE: mark("Infrastructure and deployment"),
 }
 STATUS_LABEL = {
-    Status.CONFIRMED: "Đã xác nhận",
-    Status.SUSPECTED: "Nghi ngờ",
-    Status.FALSE_POSITIVE: "AI cho là báo sai",
+    Status.CONFIRMED: mark("Confirmed"),
+    Status.SUSPECTED: mark("Suspected"),
+    Status.FALSE_POSITIVE: mark("False positive according to AI"),
 }
 REVIEW_LABEL = {
-    ReviewState.PENDING: "Đã đánh giá, chờ xác nhận",
-    ReviewState.CONFIRMED: "Đã xem xét",
-    ReviewState.OUTDATED: "File đã đổi từ lần đánh giá trước, cần xem lại",
+    ReviewState.PENDING: mark("Judged, waiting for confirmation"),
+    ReviewState.CONFIRMED: mark("Reviewed"),
+    ReviewState.OUTDATED: mark("The file changed since the last judgement, review it again"),
 }
 STATE_LABEL = {
-    RunState.DONE: "Đã chạy",
-    RunState.FAILED: "Lỗi",
-    RunState.SKIPPED: "Không áp dụng",
+    RunState.DONE: mark("Done"),
+    RunState.FAILED: mark("Failed"),
+    RunState.SKIPPED: mark("Not applicable"),
 }
 MAX_PER_SEVERITY = 300
 MAX_PLACES = 20
@@ -57,6 +59,7 @@ def render(result: AuditResult) -> str:
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    env.filters["translate"] = i18n.t
     env.filters["safe_url"] = _safe_url
     active: dict[Severity, list[Finding]] = {severity: [] for severity in Severity}
     dismissed = []
@@ -72,6 +75,8 @@ def render(result: AuditResult) -> str:
     for finding in active[Severity.LOW]:
         low.setdefault(finding.rule, []).append(finding)
     return env.get_template("report.html").render(
+        t=i18n.t,
+        language=i18n.language,
         result=result,
         project=result.project,
         active=active,
@@ -86,5 +91,5 @@ def render(result: AuditResult) -> str:
         status_label=STATUS_LABEL,
         state_label=STATE_LABEL,
         review_label=REVIEW_LABEL,
-        started=result.started_at.astimezone().strftime("%d/%m/%Y %H:%M"),
+        started=result.started_at.astimezone().strftime("%Y-%m-%d %H:%M"),
     )

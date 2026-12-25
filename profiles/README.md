@@ -1,43 +1,46 @@
-# Viết hồ sơ chạy thử
+# Writing a profile
 
-Hồ sơ cho auditor biết cách dựng một bản sao của ứng dụng và những điều phải luôn đúng. Để hồ sơ của bạn ở
-`profiles/<tên dự án>/`, Git bỏ qua mọi thư mục ở đây, hoặc đặt ở một repo riêng tư rồi đưa đường dẫn vào
-`--profile`.
+**English** · [Tiếng Việt](../docs/vi/viet-ho-so.md)
 
-- Chỉ dùng khóa, mật khẩu và dữ liệu giả.
-- Đừng để hồ sơ trong chính source được audit, vì ai sửa source cũng sửa được bài kiểm tra.
-- Hồ sơ chạy code của ứng dụng, nên chỉ viết cho dự án bạn tin tưởng.
+A profile tells the auditor how to build a copy of your app and what must always be true. Put yours in
+`profiles/<project>/`, Git ignores every folder here, or in a private repo and give its path to `--profile`.
 
-## Ứng dụng của bạn cần có
+- Use only fake keys, passwords and data.
+- Do not keep the profile in the audited source, because anyone who can change the source could change the
+  tests too.
+- A profile runs the app's code, so only write one for a project that you trust.
 
-- Mô tả OpenAPI, lấy được bằng một lệnh.
-- Đăng nhập bằng `Authorization: Bearer <token>`. Phân quyền và quy tắc của bạn tự điều khiển cách gọi, nhưng
-  ZAP và Schemathesis chỉ gửi Bearer token.
-- Database PostgreSQL, hoặc không dùng database. Trường hợp sau vẫn phải khai báo `[database]`.
-- Chạy được khi source chỉ đọc. Chỉ `/tmp` ghi được.
+## What your app needs
 
-## Các file
+- An OpenAPI description that one command can print.
+- Login with `Authorization: Bearer <token>`. Your own access control and rules decide how they call the app,
+  but ZAP and Schemathesis only send a Bearer token.
+- PostgreSQL, or no database. In that case you still have to declare `[database]`.
+- It runs with read-only source. Only `/tmp` is writable.
 
-| File | Việc | Bắt buộc |
+## The files
+
+| File | Purpose | Required |
 | --- | --- | --- |
-| `profile.toml` | Cách dựng bản sao, route mở có chủ ý, route admin | Có |
-| `app.Dockerfile` | Môi trường chạy ứng dụng, chỉ cài thư viện | Có |
-| `actors.py` | Hàm `tokens()` trả về token của `user`, và của tài khoản khác mà quy tắc của bạn cần | Có |
-| `rules.py` | Quy tắc nghiệp vụ, gọi API | Nên có |
-| `browser.py` | Luồng chạy bằng trình duyệt thật | Nên có |
-| `load.js`, `load_check.py` | Thử tải, và quy tắc chạy ngay sau đó | Nên có |
-| `seed.py`, `stubs.py` | Tạo tài khoản giả, giả lập dịch vụ ngoài | Tùy dự án |
+| `profile.toml` | How to build the copy, routes that are public on purpose, admin routes | Yes |
+| `app.Dockerfile` | The environment of the app, installs only dependencies | Yes |
+| `actors.py` | A `tokens()` function that returns the token of `user`, and of other accounts that your rules need | Yes |
+| `rules.py` | Business rules that call the API | Recommended |
+| `browser.py` | Workflows in a real browser | Recommended |
+| `load.js`, `load_check.py` | The load test, and rules that run right after it | Recommended |
+| `seed.py`, `stubs.py` | Create fake accounts, fake external services | Depends on the project |
 
-Thiếu file "Nên có" nào thì nhóm kiểm thử đó ghi "Lỗi", và cổng release là "Cần người xem".
+When a "Recommended" file is missing, that group of tests is marked "Failed" and the release gate says "Needs
+review before release".
 
-## Từng bước
+## Step by step
 
-Bắt đầu bằng cách chép [hồ sơ của cửa hàng mẫu](../samples/live-shop/profile), rồi sửa từng file. Ví dụ dưới
-đây là một ứng dụng FastAPI trong thư mục `du-an`.
+Start with a copy of the [profile of the sample shop](../samples/live-shop/profile) and edit each file. The
+example below is a FastAPI app in the folder `my-app`.
 
 ### 1. `app.Dockerfile`
 
-Chỉ cài thư viện. Source được gắn vào `/src` lúc chạy, không chép vào image.
+Install only the dependencies. The source is mounted at `/src` at run time, not copied into the image.
 
 ```dockerfile
 FROM python:3.13-slim-bookworm@sha256:...
@@ -48,53 +51,53 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 ### 2. `profile.toml`
 
 ```toml
-name = "du-an"                        # trùng tên thư mục source
+name = "my-app"                       # same as the name of the source folder
 
 [app]
 dockerfile = "app.Dockerfile"
-copy_files = ["requirements.txt"]     # file của source mà Dockerfile cần, giữ nguyên đường dẫn
+copy_files = ["requirements.txt"]     # source files that the Dockerfile needs, paths are kept
 command = ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 port = 8000
-ready = "/health"                     # trả 200 khi ứng dụng sẵn sàng
-origin = "https://du-an.test"         # tên miền giả dùng cho trình duyệt
-prepare = [                           # chạy theo thứ tự trước khi bật ứng dụng
+ready = "/health"                     # returns 200 when the app is ready
+origin = "https://my-app.test"        # fake domain for the browser
+prepare = [                           # run in this order before the app starts
   ["python", "scripts/migrate.py"],
   ["python", "/profile/seed.py"],
 ]
 openapi = ["python", "-c", "import json, app.main as m; print(json.dumps(m.app.openapi()))"]
 
-[app.env]                             # giá trị giả
+[app.env]                             # fake values
 SESSION_SECRET = "audit-only"
-TRUSTED_PROXY = "{runner_ip}"         # được thay bằng địa chỉ của máy kiểm thử
+TRUSTED_PROXY = "{runner_ip}"         # replaced with the address of the test machine
 
 [database]
-image = "postgres:16-alpine@sha256:..."   # bắt buộc ghim digest
-url_env = "DATABASE_URL"                  # biến nhận địa chỉ database
+image = "postgres:16-alpine@sha256:..."   # the digest is required
+url_env = "DATABASE_URL"                  # variable that receives the database address
 
-[stubs]                               # bỏ mục này nếu không gọi dịch vụ ngoài
+[stubs]                               # leave this out if there are no external services
 script = "stubs.py"
 hosts = ["api.email.example"]
 
 [access]
-whoami = "/api/me"                    # 200 khi đã đăng nhập, khác 200 khi chưa
-admin = ["^/api/admin"]               # biểu thức chính quy
-public = ["GET /health", "POST /api/login"]   # route mở có chủ ý, đúng như trong OpenAPI
+whoami = "/api/me"                    # 200 when signed in, anything else when not
+admin = ["^/api/admin"]               # regular expressions
+public = ["GET /health", "POST /api/login"]   # public on purpose, written as in OpenAPI
 
 [load]
-users = 20                            # tối đa 200
-seconds = 40                          # tối đa 600
+users = 20                            # at most 200
+seconds = 40                          # at most 600
 p95_ms = 1000
 error_rate = 0.01
 
 [scan]
-minutes = 1                           # thời gian tấn công thử của ZAP, tối đa 60
+minutes = 1                           # time for ZAP's test attacks, at most 60
 
 [fuzz]
-seconds = 60                          # tối đa 1800
-exclude = ["/logout"]                 # route kết thúc phiên đang dùng để thử
+seconds = 60                          # at most 1800
+exclude = ["/logout"]                 # routes that end the test session
 ```
 
-Lấy digest của image bằng `docker buildx imagetools inspect python:3.13-slim-bookworm`.
+Get the digest of an image with `docker buildx imagetools inspect python:3.13-slim-bookworm`.
 
 ### 3. `actors.py`
 
@@ -106,46 +109,45 @@ from audit_kit import client, need
 
 @cache
 def tokens():
-    return {"user": sign_in("an@example.com"), "other": sign_in("binh@example.com")}
+    return {"user": sign_in("ann@example.com"), "other": sign_in("ben@example.com")}
 
 
 def sign_in(email):
-    body = {"email": email, "password": "Audit-Only-1"}  # tài khoản do seed.py tạo
+    body = {"email": email, "password": "Audit-Only-1"}  # account made by seed.py
     return need(client().post("/api/login", json=body)).json()["token"]
 ```
 
-Ứng dụng không có tài khoản thì trả về chuỗi bất kỳ cho `user`, và nhóm phân quyền sẽ ghi "Lỗi".
+If the app has no accounts, return any string for `user`. The access control group will then be marked
+"Failed".
 
 ### 4. `rules.py`
 
-Mỗi hàm là một điều phải đúng:
+Each function is one thing that must be true:
 
 ```python
 from actors import tokens
 from audit_kit import client, expect, need, rule
 
 
-@rule(
-    "Không xem được đơn hàng của người khác", severity="critical", cwe="CWE-639", group="security"
-)
+@rule("Users cannot see each other's orders", severity="critical", cwe="CWE-639", group="security")
 def orders_are_private():
     mine = need(client(token=tokens()["user"]).post("/api/orders", json={"item": 1})).json()
     status = client(token=tokens()["other"]).get(f"/api/orders/{mine['id']}").status_code
-    expect(status in (403, 404), f"Người khác nhận được {status}")
+    expect(status in (403, 404), f"Another user got {status}")
 ```
 
-| Hàm | Việc |
+| Function | Purpose |
 | --- | --- |
-| `@rule(tên, severity=, cwe=, group=, fix=)` | Đăng ký quy tắc. `severity` mặc định `high`. `group` là `workflow` (mặc định), `security`, `quality`, `performance` hoặc `infrastructure` |
-| `expect(điều kiện, thông báo)` | Sai nghĩa là ứng dụng vi phạm quy tắc |
-| `need(response, *mã)` | Bước chuẩn bị phải thành công. Hỏng nghĩa là chưa kiểm tra được, không phải vi phạm |
-| `client(ip=, token=)` | Một thiết bị riêng, là `httpx.Client` trỏ vào ứng dụng |
-| `stub(host)` | Kết nối tới dịch vụ giả lập, ví dụ để đọc email đã gửi |
+| `@rule(name, severity=, cwe=, group=, fix=)` | Registers a rule. `severity` is `high` by default. `group` is `workflow` (default), `security`, `quality`, `performance` or `infrastructure` |
+| `expect(condition, message)` | False means that the app breaks the rule |
+| `need(response, *codes)` | A preparation step must succeed. If it fails, the rule was not checked, which is not a violation |
+| `client(ip=, token=)` | A separate device, an `httpx.Client` that points to the app |
+| `stub(host)` | Connects to a fake service, for example to read the emails that were sent |
 
-Nên bắt đầu với: dữ liệu riêng của từng người, thanh toán thiếu tiền hoặc webhook giả, webhook gửi hai lần,
-giới hạn số lần đoán mật khẩu, đổi mật khẩu làm hỏng phiên cũ.
+Good rules to start with: each user's private data, underpaid orders or forged payment webhooks, webhooks that
+arrive twice, limits on password guesses, old sessions that stop working after a password change.
 
-Viết quy tắc xong, hãy thử cố ý làm sai ứng dụng một lần để chắc là quy tắc phát hiện được.
+After you write a rule, break the app on purpose once to make sure that the rule catches it.
 
 ### 5. `browser.py`
 
@@ -155,24 +157,24 @@ from audit_browser import browser_page
 from audit_kit import expect, rule
 
 
-@rule("Trang chủ không có lỗi", severity="medium")
+@rule("The home page has no errors", severity="medium")
 def home_page_works():
-    with browser_page() as page:  # trang của Playwright
+    with browser_page() as page:  # a Playwright page
         page.goto("/")
-        expect(not page.problems, "; ".join(page.problems))  # lỗi JavaScript và lỗi 5xx
+        expect(not page.problems, "; ".join(page.problems))  # JavaScript errors and 5xx responses
 ```
 
-### 6. `load.js` và `load_check.py`
+### 6. `load.js` and `load_check.py`
 
-`load.js` là script k6. Dùng `options` của auditor để giữ giới hạn tải, và gọi `saved()` sau khi đọc lại dữ
-liệu vừa ghi. `load_check.py` viết như `rules.py`, thường gửi 10 yêu cầu giống nhau cùng lúc rồi đếm số lần
-thành công. Xem [`load.js`](../samples/live-shop/profile/load.js) và
-[`load_check.py`](../samples/live-shop/profile/load_check.py) của cửa hàng mẫu.
+`load.js` is a k6 script. Use the auditor's `options` so that the load limits hold, and call `saved()` after you
+read back data that was just written. `load_check.py` is written like `rules.py`. It usually sends 10 identical
+requests at once and counts how many succeed. See [`load.js`](../samples/live-shop/profile/load.js) and
+[`load_check.py`](../samples/live-shop/profile/load_check.py) of the sample shop.
 
-### 7. `stubs.py`, nếu ứng dụng gọi dịch vụ ngoài
+### 7. `stubs.py`, if the app calls external services
 
-Một máy chủ HTTPS nghe ở cổng 443 với chứng chỉ `/work/stub.pem`. Mọi tên miền trong `hosts` trỏ vào nó. Ứng
-dụng tin chứng chỉ này qua `SSL_CERT_FILE` và `REQUESTS_CA_BUNDLE`.
+An HTTPS server on port 443 with the certificate `/work/stub.pem`. Every domain in `hosts` points to it. The
+app trusts this certificate through `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE`.
 
 ```python
 import json
@@ -190,10 +192,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def do_GET(self):  # quy tắc gọi stub("api.email.example").get("/_audit/sent")
+    def do_GET(self):  # a rule calls stub("api.email.example").get("/_audit/sent")
         self.reply(sent)
 
-    def do_POST(self):  # ứng dụng gửi email
+    def do_POST(self):  # the app sends an email
         sent.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         self.reply({"id": len(sent)})
 
@@ -205,11 +207,11 @@ server.socket = context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
 ```
 
-### 8. Chạy và chỉnh
+### 8. Run and adjust
 
 ```
-auditor scan C:\dev\du-an --profile profiles/du-an
+auditor scan C:\dev\my-app --profile profiles/my-app
 ```
 
-Lần đầu thường báo nhiều route mở. Với mỗi route, quyết định: thêm vào `public` nếu mở có chủ ý, sửa ứng dụng
-nếu không. Sau này route mới mở nhầm sẽ bị báo ngay.
+The first run usually reports many open routes. Decide for each one: add it to `public` if it is open on
+purpose, or fix the app if it is not. From then on, a new route that is open by mistake is reported at once.

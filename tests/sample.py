@@ -1,4 +1,4 @@
-"""Tạo dự án mẫu có lỗi cài sẵn. Khóa giả được ghép lúc chạy để repo không chứa secrets."""
+"""Creates the sample project. Fake keys are built at run time, so the repo has no secrets."""
 
 import hashlib
 import shutil
@@ -24,7 +24,7 @@ def build(dest: Path) -> Path:
     _commit(dest, "first")
     old.unlink()
     (dest / "app" / "settings.py").write_text(f'GITHUB_TOKEN = "{CURRENT_SECRET}"\n')
-    # Dự án cố tắt cảnh báo của công cụ quét. Auditor phải bỏ qua.
+    # The project tries to silence the scanners. The auditor must ignore that.
     (dest / ".semgrepignore").write_text("*\n")
     (dest / ".gitleaksignore").write_text("app/settings.py:github-pat:1\n")
     _commit(dest, "second")

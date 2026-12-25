@@ -1,7 +1,7 @@
-"""Đọc hồ sơ chạy của một dự án: cách dựng bản sao và những quy tắc cần kiểm tra.
+"""Reads a project's profile: how to build the copy and which rules to check.
 
-Hồ sơ nằm trong repo auditor và do người có trách nhiệm duyệt. Không bao giờ đọc từ source được
-audit.
+The person who runs the auditor provides and approves the profile. It is never read from the audited
+source.
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ import tomllib
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from auditor.i18n import t
 
 
 class ProfileError(Exception):
@@ -22,12 +24,12 @@ class _Strict(BaseModel):
 
 class App(_Strict):
     dockerfile: str
-    copy_files: list[str] = Field(description="File của source được đưa vào lúc build")
+    copy_files: list[str] = Field(description="Source files that the build step receives")
     command: list[str]
     port: int = Field(gt=0, lt=65536)
     ready: str
     origin: str = Field(
-        default="https://audit.test", description="Địa chỉ HTTPS mà ứng dụng tưởng là của mình"
+        default="https://audit.test", description="The HTTPS address that the app believes it has"
     )
     prepare: list[list[str]] = Field(default_factory=list)
     openapi: list[str]
@@ -45,20 +47,22 @@ class Stubs(_Strict):
 
 
 class Access(_Strict):
-    public: list[str] = Field(default_factory=list, description='"GET /duong/dan" mở có chủ ý')
-    admin: list[str] = Field(
-        default_factory=list, description="Biểu thức chính quy của route admin"
+    public: list[str] = Field(
+        default_factory=list, description='"GET /path" that is public on purpose'
     )
-    whoami: str = Field(default="", description="Route trả về người đang đăng nhập")
+    admin: list[str] = Field(
+        default_factory=list, description="Regular expressions of admin routes"
+    )
+    whoami: str = Field(default="", description="Route that returns the signed-in user")
 
 
 class Fuzz(_Strict):
-    exclude: list[str] = Field(default_factory=list, description="Biểu thức chính quy")
+    exclude: list[str] = Field(default_factory=list, description="Regular expressions")
     seconds: int = Field(default=60, gt=0, le=1800)
 
 
 class Load(_Strict):
-    """Mức tải và ngưỡng chấp nhận. Trần ở đây để không ai vô tình đặt tải quá lớn."""
+    """The load and the accepted limits. The ceilings prevent a huge load set by mistake."""
 
     users: int = Field(default=20, gt=0, le=200)
     seconds: int = Field(default=40, ge=10, le=600)
@@ -91,7 +95,8 @@ def load(folder: Path) -> Profile:
         data = tomllib.loads((folder / "profile.toml").read_text(encoding="utf-8"))
         profile = Profile.model_validate(data | {"folder": folder})
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, ValidationError) as error:
-        raise ProfileError(f"Không đọc được hồ sơ {folder}: {error}") from error
+        message = t("Cannot read the profile {folder}: {error}", folder=folder, error=error)
+        raise ProfileError(message) from error
     if "@sha256:" not in profile.database.image:
-        raise ProfileError("Image database trong hồ sơ phải ghim bằng digest.")
+        raise ProfileError(t("The database image in the profile must be pinned by digest."))
     return profile

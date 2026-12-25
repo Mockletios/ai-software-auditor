@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from auditor.adapters.base import Adapter, Command, load_json, relative
+from auditor.i18n import t
 from auditor.models import Finding, Group, Project, Severity, Status
 
 SEVERITY = {
@@ -38,29 +39,36 @@ class Trivy(Adapter):
         return findings
 
     def _package(self, path: str, package: str, version: str, items: list[dict]) -> Finding:
-        """Gộp mọi CVE của một thư viện thành một lỗi, vì cách sửa là một lần nâng cấp."""
+        """Merge all CVEs of a dependency into one finding, because one upgrade fixes them."""
         items = sorted(items, key=lambda i: (_severity(i).rank, i["VulnerabilityID"]))
         lines = [
-            f"{item['VulnerabilityID']} ({_severity(item).value}): {item.get('Title', '')}"
-            f" | bản sửa: {item.get('FixedVersion') or 'chưa có'}"
+            f"{item['VulnerabilityID']} ({_severity(item).value}): {item.get('Title', '')} | "
+            + t("fixed in: {version}", version=item.get("FixedVersion") or t("no fix yet"))
             for item in items
         ]
         fixable = any(item.get("FixedVersion") for item in items)
         return Finding(
             tools=[self.name],
             rule=f"dependency/{package}",
-            title=f"{package} {version} có {len(items)} lỗ hổng đã biết",
-            message="Phiên bản đang dùng nằm trong danh sách lỗ hổng đã công bố. "
-            "Mức độ ảnh hưởng thật còn tùy cách dự án dùng thư viện này.",
+            title=t(
+                "{package} {version} has {count} known vulnerabilities",
+                package=package,
+                version=version,
+                count=len(items),
+            ),
+            message=t(
+                "The version in use is on the list of published vulnerabilities. The real impact "
+                "depends on how the project uses this dependency."
+            ),
             severity=_severity(items[0]),
             group=Group.SECURITY,
-            # Việc dùng phiên bản có lỗ hổng là chắc chắn, không cần AI đoán.
+            # Using a vulnerable version is a fact, the AI does not need to guess.
             status=Status.CONFIRMED,
             path=path,
             cwe=sorted({cwe for item in items for cwe in item.get("CweIDs") or []}),
-            fix="Nâng lên phiên bản đã sửa mọi lỗ hổng liệt kê ở phần bằng chứng."
+            fix=t("Upgrade to a version that fixes every vulnerability listed in the evidence.")
             if fixable
-            else "Chưa có bản sửa. Cân nhắc thay thư viện khác.",
+            else t("There is no fix yet. Consider another dependency."),
             reference=items[0].get("PrimaryURL", ""),
             evidence="\n".join(lines),
         )

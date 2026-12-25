@@ -1,14 +1,14 @@
-# Báo lỗ hổng
+# Reporting a vulnerability
 
-Đừng mở issue công khai. Hãy vào tab **Security** của repo và chọn **Report a vulnerability**. Chỉ người bảo
-trì đọc được.
+Do not open a public issue. Go to the **Security** tab of the repo and choose **Report a vulnerability**. Only
+the maintainers can read it.
 
-Những lỗi đáng báo nhất:
+The most important problems to report:
 
-- source được audit thoát khỏi sandbox, dùng được mạng hoặc đọc được file của máy;
-- source được audit tự tắt hoặc hạ mức được cảnh báo về chính nó;
-- secrets lọt vào báo cáo hoặc nội dung gửi cho AI;
-- báo cáo ghi "Đã kiểm tra" khi việc kiểm tra không chạy.
+- audited source escapes from the sandbox, uses the network or reads files of the machine;
+- audited source silences or lowers findings about itself;
+- secrets end up in the report or in what is sent to AI;
+- the report says that something was checked when the check did not run.
 
-Kèm một dự án mẫu nhỏ nhất để tái hiện. Đừng gửi source hay khóa thật. Chỉ phiên bản mới nhất trên nhánh
-`main` được vá.
+Include the smallest sample project that shows the problem. Do not send real source or keys. Only the latest
+version on the `main` branch gets fixes.

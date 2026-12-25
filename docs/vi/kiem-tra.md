@@ -1,6 +1,8 @@
 # Danh sách kiểm tra
 
-Tên ở cột đầu là tên trong bảng phạm vi của báo cáo.
+[English](../checks.md) · **Tiếng Việt**
+
+Tên ở cột đầu là tên trong bảng phạm vi của báo cáo khi dùng `--lang vi`.
 
 ## Đọc source
 
@@ -31,7 +33,7 @@ Mức của cảnh báo:
 | Mục | Cách kiểm tra | Khi nào là lỗi |
 | --- | --- | --- |
 | Đăng nhập và phân quyền | Gọi mọi route trong OpenAPI khi chưa đăng nhập, và mọi route admin bằng người dùng thường. Route có tham số được điền số 1 hoặc UUID ngẫu nhiên | Route trả lời khác 401 và 403 mà không nằm trong `public`. Trả 2xx là High, còn lại là Medium vì yêu cầu đã qua được bước kiểm tra quyền |
-| Đúng yêu cầu nghiệp vụ | Chạy từng hàm trong `rules.py` của bạn | Hàm `expect` sai. Mức do bạn đặt |
+| Quy tắc nghiệp vụ | Chạy từng hàm trong `rules.py` của bạn | Hàm `expect` sai. Mức do bạn đặt |
 | Workflow trên trình duyệt | Chạy `browser.py` bằng Chromium thật, qua HTTPS với tên miền giả | `expect` sai, ví dụ trang có lỗi JavaScript hoặc lỗi 5xx |
 | Khả năng chịu tải | k6 tăng dần tới số người dùng trong hồ sơ. Đo p95, p99, tỷ lệ lỗi và thời gian trở lại bình thường | Vượt `p95_ms` hoặc `error_rate`, hoặc sau 60 giây chưa trở lại bình thường |
 | Không trùng, không mất dữ liệu khi có tải | `load.js` đọc lại dữ liệu vừa ghi. `load_check.py` gửi nhiều yêu cầu giống nhau cùng lúc | Ghi báo thành công mà đọc không thấy là Critical |
@@ -62,8 +64,8 @@ chứng chỉ TLS, hay phần mềm độc hại.
 
 | Bài test | Chứng minh gì |
 | --- | --- |
-| [`vulnerable-shop`](../samples/vulnerable-shop) có 18 lỗi cài sẵn | Bỏ sót một lỗi trong [`expected_findings.json`](../tests/expected_findings.json) là test hỏng |
-| [`live-shop`](../samples/live-shop) có 8 lỗi cài sẵn | Phần chạy thử tìm đủ lỗi, và không báo gì trên bản đã sửa (`FIXED=1`) |
+| [`vulnerable-shop`](../../samples/vulnerable-shop) có 18 lỗi cài sẵn | Bỏ sót một lỗi trong [`expected_findings.json`](../../tests/expected_findings.json) là test hỏng |
+| [`live-shop`](../../samples/live-shop) có 8 lỗi cài sẵn | Phần chạy thử tìm đủ lỗi, và không báo gì trên bản đã sửa (`FIXED=1`) |
 | `tests/test_docker.py` | Container thật không có mạng, không ghi được source, không thấy secrets của máy |
 | `tests/test_live_docker.py` | Bản sao không ra được Internet, và bị xóa sạch sau khi chạy |
 | `tests/test_triage.py` | Mỗi cách hạ mức có test cho cả trường hợp lỗi thật phải giữ nguyên |

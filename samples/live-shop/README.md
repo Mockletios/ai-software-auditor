@@ -1,15 +1,15 @@
 # live-shop
 
-Cửa hàng mẫu chạy được, chỉ dùng thư viện chuẩn của Python. Thư mục `profile/` là hồ sơ chạy thử của
-nó và cũng là ví dụ ngắn nhất để viết hồ sơ mới.
+A sample shop that runs with only Python's standard library. The `profile/` folder is its profile, and also the
+shortest example for writing a new one.
 
-Lỗi cài sẵn trong `shop.py`, đặt `FIXED=1` để tắt hết:
+Bugs built into `shop.py`. Set `FIXED=1` to turn them all off:
 
-1. `/reports` không cần đăng nhập.
-2. `/admin/users` không kiểm tra quyền admin.
-3. `/orders/{id}` cho xem đơn hàng của người khác.
-4. `/tax` trả về 500 khi số tiền không phải là số.
-5. Trang chủ có lỗi JavaScript.
-6. `/cart/{id}` thỉnh thoảng mất dữ liệu mà vẫn báo thành công.
-7. `/redeem` cho dùng một mã nhiều lần nếu gọi cùng lúc.
-8. `/search` có lỗi XSS.
+1. `/reports` needs no login.
+2. `/admin/users` does not check for an admin.
+3. `/orders/{id}` shows other customers' orders.
+4. `/tax` returns 500 when the amount is not a number.
+5. The home page has a JavaScript error.
+6. `/cart/{id}` sometimes loses data but still reports success.
+7. `/redeem` accepts one code several times when called simultaneously.
+8. `/search` has an XSS bug.

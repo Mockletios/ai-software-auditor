@@ -1,11 +1,12 @@
-"""Source đang ở nhánh và commit nào, có thiếu commit của nhánh chính không.
+"""Which branch and commit the source is on, and whether it lacks commits of the main branch.
 
-Git đọc cấu hình trong `.git` của dự án, nên chỉ chạy trong sandbox. Không tải gì từ GitHub: số
-commit được tính theo lần `git fetch` gần nhất trên máy.
+Git reads the project's own `.git` configuration, so it only runs in the sandbox. Nothing is
+downloaded from GitHub: commits are counted against the last `git fetch` on this machine.
 """
 
 from __future__ import annotations
 
+from auditor.i18n import mark, t
 from auditor.models import GitState, Project
 from auditor.sandbox import Sandbox, SandboxError
 
@@ -25,15 +26,15 @@ for name in "$base" origin/main origin/master; do
   fi
 done
 """
-NO_HISTORY = (
-    "Source không kèm lịch sử Git nên không biết thuộc nhánh nào và có phải bản mới nhất không."
+NO_HISTORY = mark(
+    "The source has no Git history, so its branch and whether it is the latest version are unknown."
 )
 
 
 def read(project: Project, sandbox: Sandbox) -> None:
-    """Ghi kết quả vào `project`. Không đọc được thì ghi chú, không coi là bản mới nhất."""
+    """Store the result in `project`. If it cannot be read, say so instead of assuming latest."""
     if not project.has_git_history:
-        project.notes.append(NO_HISTORY)
+        project.notes.append(t(NO_HISTORY))
         return
     try:
         output = sandbox.run(["sh", "-c", SCRIPT])
@@ -41,11 +42,16 @@ def read(project: Project, sandbox: Sandbox) -> None:
             raise ValueError(output.stderr)
         project.git = parse(output.stdout)
     except (SandboxError, KeyError, ValueError):
-        project.notes.append("Không đọc được nhánh Git nên không biết có phải bản mới nhất không.")
+        project.notes.append(
+            t("Cannot read the Git branch, so whether this is the latest version is unknown.")
+        )
         return
     if project.git.behind is None:
         project.notes.append(
-            "Không có nhánh chính của GitHub để so nên không biết có mới nhất không."
+            t(
+                "There is no GitHub main branch to compare with, so whether this is the latest "
+                "version is unknown."
+            )
         )
 
 
@@ -61,5 +67,13 @@ def parse(text: str) -> GitState:
 def warning(state: GitState | None) -> str:
     if not state or not state.behind:
         return ""
-    where = f"Nhánh {state.branch}" if state.branch else f"Commit {state.commit[:8]}"
-    return f"Code cũ: {where} thiếu {state.behind} commit so với {state.base}."
+    if state.branch:
+        where = t("branch {name}", name=state.branch)
+    else:
+        where = t("commit {name}", name=state.commit[:8])
+    return t(
+        "Outdated code: {where} lacks {count} commits of {base}.",
+        where=where,
+        count=state.behind,
+        base=state.base,
+    )

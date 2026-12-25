@@ -1,4 +1,4 @@
-# Image kiểm thử ứng dụng đang chạy. Đã có Chromium, thêm Schemathesis, Hypothesis và k6.
+# Image that tests a running app. It has Chromium, plus Schemathesis, Hypothesis and k6.
 ARG PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright/python:v1.66.1-noble@sha256:1d5f6a9023d01cfbde83df74ac04bd7993bdde2ca3533ae78d1d06db8a2bc9f2
 ARG K6_IMAGE=grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e
 

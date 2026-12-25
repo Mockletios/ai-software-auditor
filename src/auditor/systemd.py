@@ -1,9 +1,10 @@
-"""Đọc file .service trong source: dịch vụ nào chạy bằng root, dịch vụ nào thiếu lớp bảo vệ."""
+"""Reads .service files in the source: which run as root, which lack systemd's protections."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from auditor.i18n import t
 from auditor.models import Finding, Group, Project, RunState, Severity, ToolRun
 
 TOOL = "systemd"
@@ -22,7 +23,8 @@ def check(project: Project, root: Path) -> tuple[ToolRun, list[Finding]]:
         except OSError as error:
             errors.append(f"{path}: {error.strerror}")
     state = RunState.FAILED if errors else RunState.DONE if units else RunState.SKIPPED
-    note = "; ".join(errors) or (f"{len(units)} dịch vụ" if units else "Không có file .service")
+    done = t("{count} services", count=len(units)) if units else t("No .service files")
+    note = "; ".join(errors) or done
     return ToolRun(tool=TOOL, state=state, note=note, count=len(findings)), findings
 
 
@@ -51,13 +53,15 @@ def read_unit(path: str, text: str) -> list[Finding]:
         findings.append(
             Finding(
                 rule="systemd/root",
-                title="Dịch vụ chạy bằng root",
-                message="Lỗi trong chương trình này có thể ảnh hưởng cả máy chủ."
-                + ("" if user else " File không ghi User= nên systemd dùng root."),
+                title=t("Service runs as root"),
+                message=t("A bug in this program can affect the whole server.")
+                + ("" if user else " " + t("The file has no User=, so systemd uses root.")),
                 severity=Severity.MEDIUM,
                 line=line,
                 end_line=line,
-                fix="Đặt User= là một tài khoản riêng, chỉ có quyền mà dịch vụ cần.",
+                fix=t(
+                    "Set User= to a separate account that has only the access the service needs."
+                ),
                 **common,
             )
         )
@@ -66,13 +70,15 @@ def read_unit(path: str, text: str) -> list[Finding]:
         findings.append(
             Finding(
                 rule="systemd/hardening",
-                title="Dịch vụ thiếu lớp bảo vệ của systemd",
-                message=f"Chưa bật: {', '.join(missing)}. Lớp này có thể nằm ở file cấu hình khác "
-                "trên máy chủ.",
+                title=t("Service lacks systemd protections"),
+                message=t(
+                    "Not enabled: {names}. They may be set in another file on the server.",
+                    names=", ".join(missing),
+                ),
                 severity=Severity.LOW,
                 line=start,
                 end_line=start,
-                fix="Thêm NoNewPrivileges=true, ProtectSystem=full và PrivateTmp=true.",
+                fix=t("Add NoNewPrivileges=true, ProtectSystem=full and PrivateTmp=true."),
                 **common,
             )
         )
